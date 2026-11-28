@@ -155,15 +155,15 @@ function MyLists() {
   if (!data) return <p>Chargement…</p>;
   if (!data.length) return <p className="rounded-lg bg-secondary p-4">Aucune liste attribuée à votre classe pour l'instant.</p>;
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid grid-cols-2 gap-2 sm:gap-3">
       {data.map((l) => (
-        <Link key={l.id} to="/eleve/reviser/$listId" params={{ listId: l.id }} className="word-card block p-5 transition-transform hover:-translate-y-0.5">
-          <h2 className="text-2xl font-bold">{l.title}</h2>
-          <p className="mt-2 text-sm text-muted-foreground">{l.total} mots · {l.mastered} maîtrisés</p>
+        <Link key={l.id} to="/eleve/reviser/$listId" params={{ listId: l.id }} className="@container block min-w-0 rounded-lg border bg-card p-3 text-card-foreground transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+          <h3 className="break-words text-base font-bold leading-snug">{l.title}</h3>
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
+            <span className="text-muted-foreground">{l.total} mots</span>
+            <span className="font-semibold">{l.due > 0 ? `${l.due} à réviser` : "À jour ✓"}</span>
+          </div>
           <MasteryGauge l={l} />
-          <p className="mt-3 inline-block rounded-full bg-accent px-3 py-1 text-sm font-semibold">
-            {l.due > 0 ? `${l.due} à réviser` : "À jour ✓"}
-          </p>
         </Link>
       ))}
     </div>
@@ -172,20 +172,24 @@ function MyLists() {
 
 function MasteryGauge({ l }: { l: { total: number; fresh: number; learning: number; almost: number; mastered: number } }) {
   const segs = [
-    { n: l.fresh, label: "À découvrir", cls: "bg-muted-foreground/25" },
+    { n: l.fresh, label: "À découvrir", cls: "bg-muted-foreground" },
     { n: l.learning, label: "En apprentissage", cls: "bg-accent" },
-    { n: l.almost, label: "Presque acquis", cls: "bg-primary/50" },
-    { n: l.mastered, label: "Maîtrisé", cls: "bg-primary" },
+    { n: l.almost, label: "Presque acquis", cls: "bg-primary" },
+    { n: l.mastered, label: "Maîtrisé", cls: "bg-success" },
   ];
   const summary = segs.map((s) => `${s.n} ${s.label.toLowerCase()}`).join(" · ");
   return (
-    <div className="mt-3" title={summary}>
-      <div className="flex h-3 overflow-hidden rounded-full bg-muted" role="img" aria-label={summary}>
-        {l.total > 0 && segs.map((s) => s.n > 0 && <div key={s.label} className={s.cls} style={{ width: `${(s.n / l.total) * 100}%` }} />)}
-      </div>
-      <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        {segs.map((s) => <li key={s.label} className="flex items-center gap-1"><span className={`inline-block h-2.5 w-2.5 rounded-full ${s.cls}`} />{s.label} {s.n}</li>)}
-      </ul>
+    <div className="mt-2 grid grid-cols-1 gap-1 @min-[18rem]:grid-cols-2 @min-[30rem]:grid-cols-4" role="img" aria-label={summary}>
+      {segs.map((s) => (
+        <div key={s.label} className="relative min-w-0 overflow-hidden rounded-sm bg-muted px-1.5 py-1" title={`${s.label} : ${s.n} / ${l.total} mots`}>
+          <div aria-hidden="true" className={`absolute inset-y-0 left-0 opacity-25 ${s.cls}`} style={{ width: `${l.total > 0 ? (s.n / l.total) * 100 : 0}%` }} />
+          <span aria-hidden="true" className="relative flex items-start justify-between gap-1 text-xs leading-tight">
+            <span className="min-w-0 break-words">{s.label}</span>
+            <b className="shrink-0 tabular-nums">{s.n}</b>
+          </span>
+          <div aria-hidden="true" className={`absolute inset-x-0 bottom-0 h-0.5 ${s.cls}`} />
+        </div>
+      ))}
     </div>
   );
 }
