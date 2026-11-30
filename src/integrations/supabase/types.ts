@@ -716,6 +716,26 @@ export type Database = {
           },
         ]
       }
+      teacher_managers: {
+        Row: {
+          user_id: string
+        }
+        Insert: {
+          user_id: string
+        }
+        Update: {
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teacher_managers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tetris_games: {
         Row: {
           created_at: string
@@ -907,6 +927,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      activate_teacher: { Args: { _identifier: string }; Returns: string }
       add_homework_time: {
         Args: { _hw: string; _seconds: number }
         Returns: undefined
@@ -916,6 +937,7 @@ export type Database = {
         Returns: undefined
       }
       answer_duel: { Args: { _choice: string; _duel: string }; Returns: Json }
+      can_manage_teachers: { Args: never; Returns: boolean }
       check_student_code: {
         Args: { _code: string }
         Returns: {

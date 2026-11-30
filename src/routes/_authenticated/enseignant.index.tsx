@@ -8,6 +8,7 @@ import { AppShell } from "@/components/AppShell";
 import { TeacherOnly } from "@/components/TeacherOnly";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { TeacherManagement } from "@/components/TeacherManagement";
 
 export const Route = createFileRoute("/_authenticated/enseignant/")({
   head: () => ({ meta: [{ title: "Espace enseignant — Vocabulaire Allemand" }, { name: "description", content: "Classes et listes de vocabulaire." }, { property: "og:title", content: "Espace enseignant — Vocabulaire Allemand" }, { property: "og:description", content: "Classes et listes de vocabulaire." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -21,7 +22,10 @@ export const Route = createFileRoute("/_authenticated/enseignant/")({
 function TeacherHome() {
   return (
     <TeacherOnly>
-      <h1 className="text-4xl font-bold">Espace enseignant</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-4xl font-bold">Espace enseignant</h1>
+        <TeacherManagement />
+      </div>
       <div className="mt-8 grid gap-8 md:grid-cols-2">
         <Classes />
         <Lists />
