@@ -45,11 +45,11 @@ function StudentHome() {
         <StudentHomework studentId={me.id} classId={me.classId} />
         <DailyIfNoHomework studentId={me.id} classId={me.classId} />
       </div>
+      <ChooseStep playingDuel={playingDuel} onPlayingChange={setPlayingDuel} />
       <section className="space-y-4">
         <h2 className="text-2xl font-bold">Mes listes</h2>
         <MyLists />
       </section>
-      <ChooseStep playingDuel={playingDuel} onPlayingChange={setPlayingDuel} />
       <StudentBadges studentId={me.id} classId={me.classId} />
     </div>
   );
