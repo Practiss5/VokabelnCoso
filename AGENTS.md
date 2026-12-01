@@ -27,3 +27,4 @@
 - Avatar artwork uses shared MascotArt vector coordinates for body and accessory anchors; preserve stored outfit IDs. Why: wardrobe, duels and quiz avatars must stay aligned at every size without changing account data.
 - Active student exercises share ExerciseViewport, measured below the app header against visualViewport, with flexible prompts and reserved answer space. Why: short screens and mobile keyboards must not push validation below the visible area.
 - Teacher activation uses authenticated, permission-checked database RPCs and a service-managed teacher_managers membership table; only existing non-student accounts can be promoted. Why: neither browser state nor editable account metadata may grant teacher or management privileges.
+- Mixed QCM direction counters come from homeworkStatus and share a read-only student display across home, mode selection and session end. Why: show partial work without changing completion or historical results.
