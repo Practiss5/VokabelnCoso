@@ -261,6 +261,11 @@ html.dark.dys body {
 .exercise-prompt > :first-child { margin-top: auto; }
 .exercise-prompt > :last-child { margin-bottom: auto; }
 .exercise-answers { max-height: 70%; }
+.review-exercise .exercise-answers {
+  /* Shorten the flexible word panel by about 1 cm, leaving room below the answers.
+     Release that reserve on very short screens and when the keyboard opens. */
+  padding-bottom: clamp(0px, calc(100dvh - 420px), 2.375rem);
+}
 .exercise-answers button[type="submit"] { position: sticky; bottom: 0; z-index: 1; }
 .review-exercise .exercise-prompt .font-display { font-size: 2rem; line-height: 1.2; }
 .tetris-exercise > :not(.tetris-well) { flex-shrink: 0; }
