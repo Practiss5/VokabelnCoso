@@ -430,7 +430,8 @@ export function hwModeNeeds(m: HwMode, req?: unknown): Set<string>[] {
   }
   return [new Set([m])];
 }
-export type HwPart = { key: string; label: string; got: number; need: number; rate: number; covered?: number; total?: number };
+export type HwDirectionProgress = { key: "de_fr" | "fr_de"; label: string; got: number; covered: number; total: number };
+export type HwPart = { key: string; label: string; got: number; need: number; rate: number; covered?: number; total?: number; directions?: HwDirectionProgress[] };
 export type HomeworkReview = { word_id: string; created_at: string; mode?: string; correct?: boolean; homework_id?: string | null };
 
 function homeworkWordState(id: string, kinds: Set<string>, reviews: HomeworkReview[]) {
@@ -508,8 +509,15 @@ export function homeworkStatus(
   const total = ids.size;
   const parts: HwPart[] = groups.map((g) => {
     const states = [...ids].map((id) => g.needs.map((n) => homeworkWordState(id, n, valid)));
+    const directions: HwDirectionProgress[] = g.key === "choice" && g.needs.length === 2
+      ? ([{ key: "de_fr", label: "Allemand → Français" }, { key: "fr_de", label: "Français → Allemand" }] as const).map((dir, i) => ({
+        ...dir, total,
+        got: states.filter((s) => s[i]?.correct).length,
+        covered: states.filter((s) => s[i]?.covered).length,
+      })) : [];
     return { key: g.key, label: g.label, rate: g.pct / 100, got: states.filter((s) => s.every((x) => x.correct)).length,
-      need: hwNeed(total, g.pct), ...(coverage ? { covered: states.filter((s) => s.every((x) => x.covered)).length, total } : {}) };
+      need: hwNeed(total, g.pct), ...(coverage ? { covered: states.filter((s) => s.every((x) => x.covered)).length, total } : {}),
+      ...(directions.length ? { directions } : {}) };
   });
   const done = total > 0 && nextHomeworkMode(parts) === null;
   // Done late: finished with answers given after the deadline.

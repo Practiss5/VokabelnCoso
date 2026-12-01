@@ -7,6 +7,36 @@ const review = (word_id: string, correct: boolean, mode = "typing", created_at =
 const words: Word[] = Array.from({ length: 25 }, (_, i) => ({ id: `${i}`, german: `Wort ${i}`, french: `mot ${i}` }));
 
 describe("homework coverage and continuation", () => {
+  it("shows 20/70 German to French and 0/70 French to German without completing mixed QCM", () => {
+    const ids = Array.from({ length: 70 }, (_, i) => `mixed-${i}`);
+    const answers = ids.slice(0, 20).map((id) => review(id, true, "choice_de_fr"));
+    const status = homeworkStatus(ids, answers, created, due, { choice: 0.9 });
+    expect(status.parts[0]?.directions).toEqual([
+      { key: "de_fr", label: "Allemand → Français", got: 20, covered: 20, total: 70 },
+      { key: "fr_de", label: "Français → Allemand", got: 0, covered: 0, total: 70 },
+    ]);
+    expect(status.parts[0]).toMatchObject({ got: 0, covered: 0, need: 63 });
+    expect(status.done).toBe(false);
+    const continued = homeworkStatus(ids, [...answers, ...ids.slice(0, 10).map((id) => review(id, true, "choice_fr_de"))], created, due, { choice: 0.9 });
+    expect(continued.parts[0]?.directions?.map((dir) => dir.got)).toEqual([20, 10]);
+    expect(continued.parts[0]?.got).toBe(10);
+  });
+  it("direction detail excludes earlier, other-homework and out-of-selection answers", () => {
+    const answers = [
+      review("a", true, "choice_de_fr"),
+      review("b", true, "choice_de_fr", "2026-10-31T00:00:00Z"),
+      { ...review("b", true, "choice_fr_de"), homework_id: "other" },
+      review("outside", true, "choice_fr_de"),
+    ];
+    expect(homeworkStatus(["a", "b"], answers, created, due, { choice: 1 }, "mine").parts[0]?.directions?.map((dir) => dir.got)).toEqual([1, 0]);
+  });
+  it("keeps legacy plain QCM answers in both directions and fixed QCM unchanged", () => {
+    const answers = [review("a", true, "choice")];
+    const status = homeworkStatus(["a"], answers, created, due, { choice: 1 }, undefined, false);
+    expect(status.parts[0]?.directions?.map((dir) => dir.got)).toEqual([1, 1]);
+    expect(status.done).toBe(true);
+    expect(homeworkStatus(["a"], answers, created, due, { choice: 1, choice_dir: "de_fr" }).parts[0]?.directions).toBeUndefined();
+  });
   it("does not finish at 70% while words remain unseen", () => {
     const ids = words.slice(0, 10).map((w) => w.id);
     const s = homeworkStatus(ids, ids.slice(0, 7).map((id) => review(id, true)), created, due, { typing: 0.7 });

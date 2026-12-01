@@ -12,6 +12,7 @@ import { MatchGame } from "@/components/MatchGame";
 import { WortTetris } from "@/components/WortTetris";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
+import { HomeworkDirectionProgress } from "@/components/HomeworkDirectionProgress";
 import { useHomeworkTimer, useActiveHomework, useStudyTimer } from "@/lib/study-time";
 
 type Mode = "flashcard" | "choice" | "speaking" | "typing" | "context" | "dictation" | "listen" | "choice_de_fr" | "choice_fr_de" | "listen_de_fr" | "listen_fr_de";
@@ -193,7 +194,10 @@ function HwModeProgress({ modeId, studentId, homeworkId, listId, sessionNumber, 
   const got = part.covered !== undefined ? part.covered : part.got;
   const total = part.covered !== undefined ? part.total ?? 0 : part.need;
   const donePart = nextHomeworkMode([part]) === null;
-  return <p className={`mt-2 text-sm font-semibold ${donePart ? "text-success" : "text-primary"}`}>{donePart ? "✅" : "👉"} {got}/{total} validés{donePart ? "" : ` · encore ${total - got}`}</p>;
+  return <>
+    <HomeworkDirectionProgress part={part} />
+    <p className={`mt-2 text-sm font-semibold ${donePart ? "text-success" : "text-primary"}`}>{donePart ? "✅" : "👉"} {got}/{total} {part.directions?.length ? "mots validés dans les deux sens" : "validés"}{donePart ? "" : ` · encore ${total - got}`}</p>
+  </>;
 }
 
 function HomeworkEndActions({ studentId, homeworkId, sessionNumber, hw, words, onContinue, onChoose }: {
@@ -206,14 +210,15 @@ function HomeworkEndActions({ studentId, homeworkId, sessionNumber, hw, words, o
     staleTime: 0, gcTime: 0, refetchOnMount: "always", refetchInterval: 15000,
     queryFn: async () => {
       await flushAnswers();
-      if (pendingCount(studentId)) return { pending: true, next: null, done: false };
+      if (pendingCount(studentId)) return { pending: true, next: null, done: false, parts: [] };
       const reviews = await fetchAllReviews((from, to) => supabase.from("reviews").select("word_id, created_at, mode, correct, homework_id")
         .eq("student_id", studentId).gte("created_at", hw.created_at).order("created_at").order("id").range(from, to));
       const status = homeworkStatus(words.map((w) => w.id), reviews, hw.created_at, hw.due_at, hw.req, homeworkId, hw.coverage);
-      return { pending: false, next: nextHomeworkMode(status.parts), done: status.done };
+      return { pending: false, next: nextHomeworkMode(status.parts), done: status.done, parts: status.parts };
     },
   });
   return <>
+    {!isFetching && !error && data?.parts.map((part) => <HomeworkDirectionProgress key={part.key} part={part} />)}
     {data?.done && !isFetching && !error ? <Button asChild><Link to="/eleve">Devoir terminé ! 🎉</Link></Button> :
       <Button disabled={isPending || opening || data?.pending} onClick={async () => {
         setOpening(true);

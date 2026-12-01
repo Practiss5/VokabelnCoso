@@ -12,6 +12,7 @@ import { fetchAllReviews } from "@/lib/fetch-all";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { myDuelsQuery, pendingDuels } from "@/lib/duels";
+import { HomeworkDirectionProgress } from "@/components/HomeworkDirectionProgress";
 
 const fmt = (d: string) => new Date(d).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 /** Copy of a homework for another class: same list, words, instructions and thresholds, untouched. */
@@ -301,7 +302,12 @@ export function StudentHomework({ studentId, classId }: { studentId: string; cla
               <p className="text-sm font-semibold">{r.done ? (r.late ? "✅ Devoir validé en retard, bravo !" : "✅ Devoir validé, bravo !") : late ? "⌛ Devoir en retard" : `📌 Devoir à faire pour ${fmt(h.due_at)}`}</p>
               <p className="text-xl font-bold">{h.vocab_lists?.title} <span className="text-sm font-normal">· {r.total} mot{r.total > 1 ? "s" : ""}</span></p>
               {h.instructions && <p className="text-sm">{h.instructions}</p>}
-              {!r.done && <p className="text-sm text-muted-foreground">{partsText(r.parts)}</p>}
+              {!r.done && <>
+                {r.parts.map((part) => <div key={part.key}>
+                  <p className="text-sm text-muted-foreground">{partsText([part])}</p>
+                  <HomeworkDirectionProgress part={part} />
+                </div>)}
+              </>}
             </div>
             {!r.done && <Button asChild size="lg"><Link to="/eleve/reviser/$listId" params={{ listId: h.list_id }} search={{ devoir: h.id, ...(nextHomeworkMode(r.parts) ? { exo: nextHomeworkMode(r.parts) as "choice" } : {}) }}>{started || r.parts.some((p) => p.got > 0) ? "Continuer mon devoir" : "Commencer le devoir"}</Link></Button>}
           </div>
