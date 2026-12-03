@@ -4,6 +4,8 @@ import { UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { meQuery } from "@/lib/session";
+import { useServerFn } from "@tanstack/react-start";
+import { resetTeacherPassword } from "@/lib/teacher-password.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,6 +28,24 @@ export function TeacherManagement() {
       return data;
     },
   });
+
+  const resetFn = useServerFn(resetTeacherPassword);
+  const [resetId, setResetId] = useState("");
+  const [resetMsg, setResetMsg] = useState<string | null>(null);
+  async function reset(event: FormEvent) {
+    event.preventDefault();
+    if (!window.confirm(`Donner un nouveau mot de passe à ${resetId.trim()} ? L'ancien ne fonctionnera plus.`)) return;
+    setBusy(true);
+    setResetMsg(null);
+    try {
+      const r = await resetFn({ data: { identifier: resetId.trim() } });
+      setResetMsg("password" in r ? `Nouveau mot de passe pour ${resetId.trim()} : ${r.password} — note-le, il ne sera plus affiché.` : r.error);
+    } catch {
+      setResetMsg("Réinitialisation impossible. Réessayez.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function activate(event: FormEvent) {
     event.preventDefault();
@@ -62,6 +82,12 @@ export function TeacherManagement() {
           {failure && <p role="alert" className="text-sm text-destructive">{failure}</p>}
           {result && <p role="status" className="text-sm text-foreground">{result}</p>}
           <Button type="submit" disabled={busy || identifier.trim().length < 3}><UserPlus className="size-4" />{busy ? "Activation…" : "Activer l’accès enseignant"}</Button>
+        </form>
+        <form onSubmit={reset} className="space-y-3 border-t pt-4">
+          <Label htmlFor="reset-identifier">Réinitialiser le mot de passe d’un collègue (identifiant)</Label>
+          <Input id="reset-identifier" value={resetId} onChange={(event) => { setResetId(event.target.value); setResetMsg(null); }} minLength={3} maxLength={254} autoCapitalize="none" autoCorrect="off" disabled={busy} />
+          {resetMsg && <p role="status" className="text-sm font-medium text-foreground select-all">{resetMsg}</p>}
+          <Button type="submit" variant="outline" disabled={busy || resetId.trim().length < 3}>🔄 Nouveau mot de passe</Button>
         </form>
       </DialogContent>
     </Dialog>
