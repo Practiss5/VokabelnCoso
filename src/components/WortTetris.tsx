@@ -210,16 +210,7 @@ export function WortTetris({ listId, onQuit }: { listId: string; onQuit: () => v
     resolve(isWrittenCorrect(typed, brick.word.german), `Tu as écrit « ${typed} »`);
   }
 
-  // Save once at the end; game results never touch the spaced-repetition progress.
-  useEffect(() => {
-    if (phase !== "over" || saved) return;
-    setSaved(true);
-    void supabase.from("tetris_games").insert({
-      list_id: listId, score, level_reached: level,
-      translation_ok: stats.ok[0]!, translation_ko: stats.ko[0]!, speaking_ok: stats.ok[1]!, speaking_ko: stats.ko[1]!,
-      writing_ok: stats.ok[2]!, writing_ko: stats.ko[2]!, missed_word_ids: missed.map((w) => w.id),
-    }).then(({ error }) => { if (error) toast.error("Score non enregistré : " + error.message); });
-  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Tetris scores are not saved: a browser-reported score cannot be verified.
 
   const time = `${Math.floor(elapsed / 60000)}:${String(Math.floor(elapsed / 1000) % 60).padStart(2, "0")}`;
   const shell = "rounded-2xl bg-arcade p-4 text-arcade-fg shadow-2xl sm:p-6";

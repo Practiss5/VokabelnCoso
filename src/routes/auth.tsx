@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { isValidCode, isValidPin, loginEmail, normalizeCode, studentEmail } from "@/lib/student-code";
-import { checkStudentCode, studentLogin } from "@/lib/student-login.functions";
+import { checkStudentCode, chooseNewStudentPin, studentLogin } from "@/lib/student-login.functions";
 
 type Tab = "eleve" | "prof";
 type ProfMode = "login" | "signup" | "forgot";
@@ -66,7 +66,7 @@ function AuthPage() {
 function StudentLogin() {
   const [code, setCode] = useState("");
   useEffect(() => { const c = localStorage.getItem("vokabeln:last-student-code"); if (c) setCode(c); }, []);
-  const [info, setInfo] = useState<{ className: string; activated: boolean } | null>(null);
+  const [info, setInfo] = useState<{ className: string; activated: boolean; reset: boolean } | null>(null);
   const [pin, setPin] = useState("");
   const [pin2, setPin2] = useState("");
   const [busy, setBusy] = useState(false);
@@ -87,7 +87,7 @@ function StudentLogin() {
         return;
       }
       setCode(normalized);
-      setInfo({ className: row.className, activated: row.activated });
+      setInfo({ className: row.className, activated: row.activated, reset: row.reset });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erreur");
     } finally {
@@ -118,6 +118,15 @@ function StudentLogin() {
       } else {
         if (pin !== pin2) {
           toast.error("Les deux codes secrets ne sont pas identiques.");
+          return;
+        }
+        if (info.reset) {
+          const res = await chooseNewStudentPin({ data: { code, pin } });
+          if (!res.ok) { toast.error("Impossible d'enregistrer ce code secret. Demande à ton enseignant."); return; }
+          const { error } = await supabase.auth.setSession({ access_token: res.access_token, refresh_token: res.refresh_token });
+          if (error) throw error;
+          toast.success("Nouveau code secret enregistré 🎉");
+          navigate({ to: "/espace" });
           return;
         }
         const { data, error } = await supabase.auth.signUp({
@@ -189,7 +198,7 @@ function StudentLogin() {
             </div>
           ) : (
             <>
-              <p className="text-sm font-medium">Première connexion : choisis ton code secret.</p>
+              <p className="text-sm font-medium">{info.reset ? "Ton enseignant a annulé ton ancien code secret : choisis-en un nouveau." : "Première connexion : choisis ton code secret."}</p>
               <div className="space-y-1.5">
                 <Label htmlFor="pin">Code secret (6 chiffres)</Label>
                 <Input

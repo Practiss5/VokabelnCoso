@@ -18,7 +18,7 @@ export function StudentCodes({ classId }: { classId: string }) {
   const qc = useQueryClient();
   const [count, setCount] = useState(25);
   const [busy, setBusy] = useState(false);
-  const [newPin, setNewPin] = useState<{ code: string; label: string; pin: string } | null>(null);
+  const [newPin, setNewPin] = useState<{ code: string; label: string } | null>(null);
   const resetPin = useServerFn(resetStudentPin);
 
   const { data: codes } = useQuery({
@@ -67,11 +67,11 @@ export function StudentCodes({ classId }: { classId: string }) {
   }
 
   async function resetCode(c: { id: string; code: string; label: string }) {
-    if (!confirm(`Donner un nouveau code secret à ${c.label || c.code} ? L'ancien ne fonctionnera plus.`)) return;
+    if (!confirm(`Annuler le code secret de ${c.label || c.code} ? L'élève en choisira un nouveau à sa prochaine connexion.`)) return;
     try {
       const res = await resetPin({ data: { codeId: c.id } });
       if ("error" in res) { toast.error(res.error); return; }
-      setNewPin({ code: c.code, label: c.label, pin: res.pin });
+      setNewPin({ code: c.code, label: c.label });
     } catch {
       toast.error("Réinitialisation impossible, réessaie.");
     }
@@ -126,11 +126,10 @@ export function StudentCodes({ classId }: { classId: string }) {
       {newPin && (
         <div role="status" className="mt-4 rounded-lg border-2 border-primary bg-primary/5 p-3">
           <p className="text-sm">
-            Nouveau code secret pour <b>{newPin.label || newPin.code}</b> (code <span className="font-mono">{newPin.code}</span>) :
+            L'ancien code secret de <b>{newPin.label || newPin.code}</b> (code <span className="font-mono">{newPin.code}</span>) ne fonctionne plus.
           </p>
-          <p className="mt-1 font-mono text-3xl font-bold tracking-[0.3em]">{newPin.pin}</p>
-          <p className="mt-1 text-xs text-muted-foreground">Note-le et donne-le à l'élève : il ne sera plus affiché après fermeture.</p>
-          <Button size="sm" variant="outline" className="mt-2" onClick={() => setNewPin(null)}>J'ai noté</Button>
+          <p className="mt-1 text-xs text-muted-foreground">À sa prochaine connexion avec son code de 8 caractères, l'élève choisira lui-même un nouveau code secret.</p>
+          <Button size="sm" variant="outline" className="mt-2" onClick={() => setNewPin(null)}>OK</Button>
         </div>
       )}
 

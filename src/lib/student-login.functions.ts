@@ -75,14 +75,53 @@ export const checkStudentCode = createServerFn({ method: "POST" })
     if (!isValidCode(code)) throw new Error("Code invalide");
     return { code };
   })
-  .handler(async ({ data }): Promise<{ className: string; activated: boolean } | null> => {
+  .handler(async ({ data }): Promise<{ className: string; activated: boolean; reset: boolean } | null> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row } = await supabaseAdmin
       .from("student_codes")
-      .select("student_id, revoked, classes(name)")
+      .select("student_id, revoked, pin_reset, classes(name)")
       .eq("code", data.code)
       .maybeSingle();
     if (!row || row.revoked) return null;
     const cls = row.classes as { name: string } | null;
-    return { className: cls?.name ?? "", activated: row.student_id !== null };
+    const reset = row.student_id !== null && row.pin_reset;
+    return { className: cls?.name ?? "", activated: row.student_id !== null && !reset, reset };
+  });
+
+/** After a teacher reset, the student (holder of the code) chooses a new PIN and is signed in. */
+export const chooseNewStudentPin = createServerFn({ method: "POST" })
+  .inputValidator((d: { code: string; pin: string }) => {
+    const code = normalizeCode(String(d?.code ?? ""));
+    const pin = String(d?.pin ?? "");
+    if (!isValidCode(code) || !isValidPin(pin)) throw new Error("Code invalide");
+    return { code, pin };
+  })
+  .handler(async ({ data }): Promise<Result> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row } = await supabaseAdmin
+      .from("student_codes")
+      .select("id, student_id, revoked, pin_reset")
+      .eq("code", data.code)
+      .maybeSingle();
+    if (!row || row.revoked || !row.pin_reset || !row.student_id) return { ok: false, reason: "wrong" };
+    // Claim the reset atomically so only one PIN choice wins.
+    const { data: claimed } = await supabaseAdmin
+      .from("student_codes")
+      .update({ pin_reset: false })
+      .eq("id", row.id)
+      .eq("pin_reset", true)
+      .select("id");
+    if (!claimed?.length) return { ok: false, reason: "wrong" };
+    const { error: upErr } = await supabaseAdmin.auth.admin.updateUserById(row.student_id, { password: data.pin });
+    if (upErr) {
+      await supabaseAdmin.from("student_codes").update({ pin_reset: true }).eq("id", row.id);
+      return { ok: false, reason: "wrong" };
+    }
+    const key = process.env["SUPABASE_PUBLISHABLE_KEY"]!;
+    const client = createClient(process.env["SUPABASE_URL"]!, key, {
+      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+    });
+    const { data: auth, error } = await client.auth.signInWithPassword({ email: studentEmail(data.code), password: data.pin });
+    if (error || !auth.session) return { ok: false, reason: "wrong" };
+    return { ok: true, access_token: auth.session.access_token, refresh_token: auth.session.refresh_token };
   });

@@ -28,4 +28,5 @@
 - Active student exercises share ExerciseViewport, measured below the app header against visualViewport, with flexible prompts and reserved answer space. Why: short screens and mobile keyboards must not push validation below the visible area.
 - Teacher activation uses authenticated, permission-checked database RPCs and a service-managed teacher_managers membership table; only existing non-student accounts can be promoted. Why: neither browser state nor editable account metadata may grant teacher or management privileges.
 - Mixed QCM direction counters come from homeworkStatus and share a read-only student display across home, mode selection and session end. Why: show partial work without changing completion or historical results.
-- Teacher PIN reset: resetStudentPin server fn checks class ownership, sets a random PIN, clears lockouts. Why: keeps account/history, no browser trust.
+- PIN reset sets an unknown password + pin_reset; student picks the new PIN (chooseNewStudentPin). Why: teachers get no student credential.
+- No browser-stored Tetris scores (unverifiable).

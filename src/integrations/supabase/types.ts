@@ -640,6 +640,7 @@ export type Database = {
           created_at: string
           id: string
           label: string
+          pin_reset: boolean
           revoked: boolean
           student_id: string | null
         }
@@ -650,6 +651,7 @@ export type Database = {
           created_at?: string
           id?: string
           label?: string
+          pin_reset?: boolean
           revoked?: boolean
           student_id?: string | null
         }
@@ -659,6 +661,7 @@ export type Database = {
           created_at?: string
           id?: string
           label?: string
+          pin_reset?: boolean
           revoked?: boolean
           student_id?: string | null
         }
@@ -1000,6 +1003,7 @@ export type Database = {
           created_at: string
           id: string
           label: string
+          pin_reset: boolean
           revoked: boolean
           student_id: string | null
         }[]
