@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
+import { resetStudentPin } from "@/lib/student-codes.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -16,6 +18,8 @@ export function StudentCodes({ classId }: { classId: string }) {
   const qc = useQueryClient();
   const [count, setCount] = useState(25);
   const [busy, setBusy] = useState(false);
+  const [newPin, setNewPin] = useState<{ code: string; label: string; pin: string } | null>(null);
+  const resetPin = useServerFn(resetStudentPin);
 
   const { data: codes } = useQuery({
     queryKey: ["student-codes", classId],
@@ -60,6 +64,17 @@ export function StudentCodes({ classId }: { classId: string }) {
     const { error } = await supabase.from("student_codes").delete().eq("id", id);
     if (error) { toast.error(error.message); return; }
     qc.invalidateQueries({ queryKey: ["student-codes", classId] });
+  }
+
+  async function resetCode(c: { id: string; code: string; label: string }) {
+    if (!confirm(`Donner un nouveau code secret à ${c.label || c.code} ? L'ancien ne fonctionnera plus.`)) return;
+    try {
+      const res = await resetPin({ data: { codeId: c.id } });
+      if ("error" in res) { toast.error(res.error); return; }
+      setNewPin({ code: c.code, label: c.label, pin: res.pin });
+    } catch {
+      toast.error("Réinitialisation impossible, réessaie.");
+    }
   }
 
   function copyAll() {
@@ -108,6 +123,17 @@ export function StudentCodes({ classId }: { classId: string }) {
         </div>
       </div>
 
+      {newPin && (
+        <div role="status" className="mt-4 rounded-lg border-2 border-primary bg-primary/5 p-3">
+          <p className="text-sm">
+            Nouveau code secret pour <b>{newPin.label || newPin.code}</b> (code <span className="font-mono">{newPin.code}</span>) :
+          </p>
+          <p className="mt-1 font-mono text-3xl font-bold tracking-[0.3em]">{newPin.pin}</p>
+          <p className="mt-1 text-xs text-muted-foreground">Note-le et donne-le à l'élève : il ne sera plus affiché après fermeture.</p>
+          <Button size="sm" variant="outline" className="mt-2" onClick={() => setNewPin(null)}>J'ai noté</Button>
+        </div>
+      )}
+
       {list.length > 0 ? (
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-sm">
@@ -136,6 +162,9 @@ export function StudentCodes({ classId }: { classId: string }) {
                   </td>
                   <td className="p-2 text-right">
                     <div className="flex justify-end gap-2">
+                      {c.student_id && !c.revoked && (
+                        <Button size="sm" variant="outline" onClick={() => resetCode(c)}>🔄 Nouveau code secret</Button>
+                      )}
                       <Button size="sm" variant="outline" onClick={() => toggleRevoke(c.id, c.revoked)}>
                         {c.revoked ? "Réactiver" : "Révoquer"}
                       </Button>
