@@ -10,7 +10,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 export const resetStudentPin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ codeId: z.uuid() }).parse(input))
-  .handler(async ({ data, context }): Promise<{ ok: true } | { error: string }> => {
+  .handler(async ({ data, context }): Promise<{ ok: true; resetCode: string } | { error: string }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row } = await supabaseAdmin
       .from("student_codes")
@@ -28,7 +28,16 @@ export const resetStudentPin = createServerFn({ method: "POST" })
       console.error("resetStudentPin", error.message);
       return { error: "Réinitialisation impossible, réessaie." };
     }
+    // One-time code handed to the student in person; only its hash is stored, it expires after 24 h.
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const resetCode = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => alphabet[b % 32]).join("");
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(resetCode));
+    const token_hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+    await supabaseAdmin.from("student_pin_resets").upsert({
+      code_id: data.codeId, token_hash, failures: 0,
+      expires_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+    });
     await supabaseAdmin.from("student_codes").update({ pin_reset: true }).eq("id", data.codeId);
     await supabaseAdmin.from("student_login_attempts").delete().like("code", `${row.code}:%`);
-    return { ok: true };
+    return { ok: true, resetCode };
   });

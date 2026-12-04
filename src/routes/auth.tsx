@@ -69,6 +69,7 @@ function StudentLogin() {
   const [info, setInfo] = useState<{ className: string; activated: boolean; reset: boolean } | null>(null);
   const [pin, setPin] = useState("");
   const [pin2, setPin2] = useState("");
+  const [resetCode, setResetCode] = useState("");
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
 
@@ -121,7 +122,7 @@ function StudentLogin() {
           return;
         }
         if (info.reset) {
-          const res = await chooseNewStudentPin({ data: { code, pin } });
+          const res = await chooseNewStudentPin({ data: { code, pin, resetCode } });
           if (!res.ok) { toast.error("Impossible d'enregistrer ce code secret. Demande à ton enseignant."); return; }
           const { error } = await supabase.auth.setSession({ access_token: res.access_token, refresh_token: res.refresh_token });
           if (error) throw error;
@@ -199,6 +200,20 @@ function StudentLogin() {
           ) : (
             <>
               <p className="text-sm font-medium">{info.reset ? "Ton enseignant a annulé ton ancien code secret : choisis-en un nouveau." : "Première connexion : choisis ton code secret."}</p>
+              {info.reset && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="resetCode">Code de réinitialisation donné par ton enseignant</Label>
+                  <Input
+                    id="resetCode"
+                    required
+                    autoComplete="off"
+                    maxLength={8}
+                    value={resetCode}
+                    onChange={(e) => setResetCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+                    className="font-mono text-lg tracking-widest"
+                  />
+                </div>
+              )}
               <div className="space-y-1.5">
                 <Label htmlFor="pin">Code secret (6 chiffres)</Label>
                 <Input

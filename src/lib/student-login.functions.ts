@@ -90,11 +90,12 @@ export const checkStudentCode = createServerFn({ method: "POST" })
 
 /** After a teacher reset, the student (holder of the code) chooses a new PIN and is signed in. */
 export const chooseNewStudentPin = createServerFn({ method: "POST" })
-  .inputValidator((d: { code: string; pin: string }) => {
+  .inputValidator((d: { code: string; pin: string; resetCode: string }) => {
     const code = normalizeCode(String(d?.code ?? ""));
     const pin = String(d?.pin ?? "");
-    if (!isValidCode(code) || !isValidPin(pin)) throw new Error("Code invalide");
-    return { code, pin };
+    const resetCode = String(d?.resetCode ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (!isValidCode(code) || !isValidPin(pin) || resetCode.length !== 8) throw new Error("Code invalide");
+    return { code, pin, resetCode };
   })
   .handler(async ({ data }): Promise<Result> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -104,6 +105,19 @@ export const chooseNewStudentPin = createServerFn({ method: "POST" })
       .eq("code", data.code)
       .maybeSingle();
     if (!row || row.revoked || !row.pin_reset || !row.student_id) return { ok: false, reason: "wrong" };
+    // Only the holder of the one-time reset code given by the teacher may choose the new PIN.
+    const { data: reset } = await supabaseAdmin
+      .from("student_pin_resets")
+      .select("token_hash, expires_at, failures")
+      .eq("code_id", row.id)
+      .maybeSingle();
+    if (!reset || new Date(reset.expires_at) < new Date() || reset.failures >= 5) return { ok: false, reason: "wrong" };
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data.resetCode));
+    const hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+    if (hash !== reset.token_hash) {
+      await supabaseAdmin.from("student_pin_resets").update({ failures: reset.failures + 1 }).eq("code_id", row.id);
+      return { ok: false, reason: "wrong" };
+    }
     // Claim the reset atomically so only one PIN choice wins.
     const { data: claimed } = await supabaseAdmin
       .from("student_codes")
@@ -117,6 +131,7 @@ export const chooseNewStudentPin = createServerFn({ method: "POST" })
       await supabaseAdmin.from("student_codes").update({ pin_reset: true }).eq("id", row.id);
       return { ok: false, reason: "wrong" };
     }
+    await supabaseAdmin.from("student_pin_resets").delete().eq("code_id", row.id);
     const key = process.env["SUPABASE_PUBLISHABLE_KEY"]!;
     const client = createClient(process.env["SUPABASE_URL"]!, key, {
       auth: { storage: undefined, persistSession: false, autoRefreshToken: false },

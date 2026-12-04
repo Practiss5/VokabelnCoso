@@ -707,6 +707,36 @@ export type Database = {
         }
         Relationships: []
       }
+      student_pin_resets: {
+        Row: {
+          code_id: string
+          expires_at: string
+          failures: number
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          code_id: string
+          expires_at: string
+          failures?: number
+          token_hash: string
+        }
+        Update: {
+          code_id?: string
+          expires_at?: string
+          failures?: number
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_pin_resets_code_id_fkey"
+            columns: ["code_id"]
+            isOneToOne: true
+            referencedRelation: "student_codes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       study_time: {
         Row: {
           list_id: string

@@ -18,7 +18,7 @@ export function StudentCodes({ classId }: { classId: string }) {
   const qc = useQueryClient();
   const [count, setCount] = useState(25);
   const [busy, setBusy] = useState(false);
-  const [newPin, setNewPin] = useState<{ code: string; label: string } | null>(null);
+  const [newPin, setNewPin] = useState<{ code: string; label: string; resetCode: string } | null>(null);
   const resetPin = useServerFn(resetStudentPin);
 
   const { data: codes } = useQuery({
@@ -71,7 +71,7 @@ export function StudentCodes({ classId }: { classId: string }) {
     try {
       const res = await resetPin({ data: { codeId: c.id } });
       if ("error" in res) { toast.error(res.error); return; }
-      setNewPin({ code: c.code, label: c.label });
+      setNewPin({ code: c.code, label: c.label, resetCode: res.resetCode });
     } catch {
       toast.error("Réinitialisation impossible, réessaie.");
     }
@@ -128,7 +128,8 @@ export function StudentCodes({ classId }: { classId: string }) {
           <p className="text-sm">
             L'ancien code secret de <b>{newPin.label || newPin.code}</b> (code <span className="font-mono">{newPin.code}</span>) ne fonctionne plus.
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">À sa prochaine connexion avec son code de 8 caractères, l'élève choisira lui-même un nouveau code secret.</p>
+          <p className="mt-2 text-sm">Code de réinitialisation à donner à l'élève (valable 24 h, une seule fois) : <span className="font-mono text-lg font-bold tracking-widest">{newPin.resetCode}</span></p>
+          <p className="mt-1 text-xs text-muted-foreground">À sa prochaine connexion, l'élève saisit ce code puis choisit lui-même son nouveau code secret, que tu ne connais pas.</p>
           <Button size="sm" variant="outline" className="mt-2" onClick={() => setNewPin(null)}>OK</Button>
         </div>
       )}
