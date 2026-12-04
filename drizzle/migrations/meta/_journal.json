@@ -288,6 +288,13 @@
       "when": 1796318567107,
       "tag": "0040_harden_codes_quiz_pin_tetris",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796368645458,
+      "tag": "0041_teacher_access_requests",
+      "breakpoints": true
     }
   ]
 }

@@ -29,6 +29,30 @@ export function TeacherManagement() {
     },
   });
 
+  const { data: requests = [] } = useQuery({
+    queryKey: ["teacher-requests"],
+    enabled: Boolean(allowed) && open,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("list_teacher_requests");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  async function decide(userId: string, name: string, approve: boolean) {
+    if (!approve && !window.confirm(`Refuser la demande de ${name} ?`)) return;
+    setBusy(true);
+    try {
+      const { error } = await supabase.rpc("decide_teacher_request", { _user: userId, _approve: approve });
+      if (error) throw error;
+      toast.success(approve ? `Accès enseignant accordé à ${name}.` : `Demande de ${name} refusée.`);
+      void qc.invalidateQueries({ queryKey: ["teacher-requests"] });
+    } catch (error) {
+      toast.error(error && typeof error === "object" && "message" in error ? String(error.message) : "Action impossible. Réessayez.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const resetFn = useServerFn(resetTeacherPassword);
   const [resetId, setResetId] = useState("");
   const [resetMsg, setResetMsg] = useState<string | null>(null);
@@ -58,6 +82,7 @@ export function TeacherManagement() {
       setResult(data === "already_active" ? "Ce compte possède déjà un accès enseignant." : `Accès enseignant activé pour ${identifier.trim()}. Le collègue peut maintenant se déconnecter puis se reconnecter.`);
       toast.success("Accès enseignant confirmé.");
       void qc.invalidateQueries({ queryKey: ["me"] });
+      void qc.invalidateQueries({ queryKey: ["teacher-requests"] });
     } catch (error) {
       setFailure(error && typeof error === "object" && "message" in error ? String(error.message) : "Activation impossible. Réessayez.");
     } finally {
@@ -74,7 +99,31 @@ export function TeacherManagement() {
           <DialogTitle>Ajouter un collègue enseignant</DialogTitle>
           <DialogDescription>Le collègue crée d’abord son compte depuis « Connexion enseignant » → « Créer un compte enseignant », avec son identifiant et son mot de passe. Aucun e-mail n’est obligatoire.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={activate} className="space-y-4">
+        <section aria-labelledby="pending-title" className="space-y-2">
+          <h3 id="pending-title" className="text-sm font-semibold">Demandes en attente{requests.length ? ` (${requests.length})` : ""}</h3>
+          {requests.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Aucune demande en attente.</p>
+          ) : (
+            <ul className="space-y-2">
+              {requests.map((r) => {
+                const name = r.full_name || r.identifier;
+                return (
+                  <li key={r.user_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-md border p-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{name}</p>
+                      <p className="truncate text-xs text-muted-foreground">{r.identifier} · {new Date(r.created_at).toLocaleString("fr-CH", { dateStyle: "short", timeStyle: "short" })}</p>
+                    </div>
+                    <div className="flex shrink-0 gap-1">
+                      <Button size="sm" disabled={busy} onClick={() => void decide(r.user_id, name, true)}>✅ Approuver</Button>
+                      <Button size="sm" variant="outline" disabled={busy} onClick={() => void decide(r.user_id, name, false)}>❌ Refuser</Button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+        <form onSubmit={activate} className="space-y-4 border-t pt-4">
           <div className="space-y-2">
             <Label htmlFor="colleague-identifier">Identifiant du collègue (ou e-mail de son compte existant)</Label>
             <Input id="colleague-identifier" value={identifier} onChange={(event) => { setIdentifier(event.target.value); setResult(null); setFailure(null); }} required minLength={3} maxLength={254} autoCapitalize="none" autoCorrect="off" disabled={busy} />

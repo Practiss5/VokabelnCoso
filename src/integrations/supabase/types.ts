@@ -758,6 +758,36 @@ export type Database = {
           },
         ]
       }
+      teacher_requests: {
+        Row: {
+          created_at: string
+          decided_at: string | null
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          decided_at?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          decided_at?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teacher_requests_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tetris_games: {
         Row: {
           created_at: string
@@ -985,6 +1015,10 @@ export type Database = {
         }[]
       }
       copy_folder: { Args: { _code: string }; Returns: string }
+      decide_teacher_request: {
+        Args: { _approve: boolean; _user: string }
+        Returns: string
+      }
       duel_classmates: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -1023,6 +1057,15 @@ export type Database = {
       }
       is_teacher_of_student: { Args: { _student: string }; Returns: boolean }
       join_class: { Args: { _code: string }; Returns: string }
+      list_teacher_requests: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          full_name: string
+          identifier: string
+          user_id: string
+        }[]
+      }
       my_class_id: { Args: Record<PropertyKey, never>; Returns: string }
       my_duels: {
         Args: Record<PropertyKey, never>

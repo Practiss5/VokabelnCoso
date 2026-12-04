@@ -25,8 +25,9 @@
 - Duels: duels/duel_players have no direct table access; start_duel/duel_question/answer_duel/my_duels security-definer RPCs pick a random classmate, check answers and time server-side, and hide the opponent score until both finish. Duel answers are not written to reviews. Why: students must not forge duel scores, and duels must not affect homework.
 - Quiz in class (quiz_sessions/quiz_answers): teacher drives state via RLS, students read via quiz_for_me RPC (answers hidden until reveal) and answer via answerQuiz server fn (server-checked, timed). Why: no forged scores.
 - Avatar artwork uses shared MascotArt vector coordinates for body and accessory anchors; preserve stored outfit IDs. Why: wardrobe, duels and quiz avatars must stay aligned at every size without changing account data.
-- Active student exercises share ExerciseViewport, measured below the app header against visualViewport, with flexible prompts and reserved answer space. Why: short screens and mobile keyboards must not push validation below the visible area.
+- Active student exercises share ExerciseViewport (visualViewport-sized). Why: mobile keyboards must not hide validation.
 - Teacher activation uses authenticated, permission-checked database RPCs and a service-managed teacher_managers membership table; only existing non-student accounts can be promoted. Why: neither browser state nor editable account metadata may grant teacher or management privileges.
-- Mixed QCM direction counters come from homeworkStatus and share a read-only student display across home, mode selection and session end. Why: show partial work without changing completion or historical results.
+- Mixed QCM direction counters come from homeworkStatus (display only). Why: show partial work without changing completion.
 - PIN reset sets an unknown password + pin_reset; student picks the new PIN (chooseNewStudentPin). Why: teachers get no student credential.
 - No browser-stored Tetris scores (unverifiable).
+- Teacher sign-ups get a pending teacher_requests row; only managers approve via decide_teacher_request. Why: no self-granted teacher access.

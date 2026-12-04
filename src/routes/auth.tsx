@@ -275,7 +275,7 @@ function TeacherLogin() {
           options: { data: { full_name: displayName.trim() } },
         });
         if (error) throw error;
-        setSent("Compte créé ! Demande à l'administrateur de l'application d'activer ton accès enseignant, puis connecte-toi.");
+        setSent("Compte créé ! Ta demande d'accès enseignant est en attente d'approbation par le responsable de l'application. Tu pourras te connecter dès qu'elle sera acceptée.");
       } else {
         if (!identifier.includes("@")) {
           toast.error("La réinitialisation n'est possible qu'avec une adresse e-mail. Sinon, contacte l'administrateur.");
