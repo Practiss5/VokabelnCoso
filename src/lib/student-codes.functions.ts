@@ -19,6 +19,8 @@ export const resetStudentPin = createServerFn({ method: "POST" })
       .maybeSingle();
     const cls = row?.classes as { teacher_id: string } | null | undefined;
     if (!row || cls?.teacher_id !== context.userId) return { error: "Réservé à l'enseignant de la classe." };
+    const { data: isTeacher } = await supabaseAdmin.rpc("has_role", { _user_id: context.userId, _role: "teacher" });
+    if (!isTeacher) return { error: "Réservé à l'enseignant de la classe." };
     if (!row.student_id) return { error: "Ce code n'est pas encore activé : l'élève choisira son code secret à la première connexion." };
     if (row.revoked) return { error: "Réactive d'abord ce code." };
     // The old PIN stops working; the teacher never learns a credential: the student picks a new PIN.

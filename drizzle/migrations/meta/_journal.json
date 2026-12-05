@@ -316,6 +316,13 @@
       "when": 1796503918638,
       "tag": "0044_school_shared_lists",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796504802101,
+      "tag": "0045_teacher_role_checks_and_outfit_unlocks",
+      "breakpoints": true
     }
   ]
 }
