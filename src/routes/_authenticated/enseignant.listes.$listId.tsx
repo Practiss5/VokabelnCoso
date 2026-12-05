@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { GermanAudio } from "@/components/GermanAudio";
+import { SCHOOL_GRADES, type SchoolGrade } from "@/lib/school-grade";
 import { duplicateIndexes, duplicateWordIds, isDuplicateGerman, normGerman, parseImport, type ImportRow } from "@/lib/import";
 
 export const Route = createFileRoute("/_authenticated/enseignant/listes/$listId")({
@@ -36,7 +37,7 @@ function ListEditor() {
     queryKey: key,
     queryFn: async () => {
       const [list, words, classes, assigned] = await Promise.all([
-        supabase.from("vocab_lists").select("id, title, level").eq("id", listId).single(),
+        supabase.from("vocab_lists").select("id, title, level, school_grade").eq("id", listId).single(),
         supabase.from("words").select("id, german, french, example_de, example_fr").eq("list_id", listId).order("created_at"),
         supabase.from("classes").select("id, name").eq("teacher_id", me!.id).order("name"),
         supabase.from("list_assignments").select("class_id").eq("list_id", listId),
@@ -107,6 +108,23 @@ function ListEditor() {
     const { error } = await supabase.from("vocab_lists").update({ level }).eq("id", listId);
     if (error) toast.error(error.message); else refresh();
   }
+  const [gradeBusy, setGradeBusy] = useState(false);
+  async function setSchoolGrade(schoolGrade: SchoolGrade | null) {
+    if (gradeBusy) return;
+    setGradeBusy(true);
+    try {
+      const { data: saved, error } = await supabase.from("vocab_lists")
+        .update({ school_grade: schoolGrade }).eq("id", listId).select("id").single();
+      if (error) throw error;
+      if (!saved) throw new Error("Le degré n'a pas pu être enregistré.");
+      await refresh();
+      toast.success("Degré scolaire enregistré");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Le degré n'a pas pu être enregistré.");
+    } finally {
+      setGradeBusy(false);
+    }
+  }
 
   if (!data) return <p>Chargement…</p>;
   const missing = data.words.filter((w) => !w.example_de.trim()).length;
@@ -136,6 +154,17 @@ function ListEditor() {
         {["A1", "A2", "B1"].map((l) => (
           <Button key={l} size="sm" variant={data.list.level === l ? "default" : "outline"} onClick={() => setLevel(l)}>{l}</Button>
         ))}
+      </div>
+      <div role="group" aria-label="Degré scolaire" className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium">Degré scolaire :</span>
+        {SCHOOL_GRADES.map((grade) => (
+          <Button key={grade} size="sm" disabled={gradeBusy} aria-pressed={data.list.school_grade === grade}
+            variant={data.list.school_grade === grade ? "default" : "outline"}
+            onClick={() => setSchoolGrade(grade)}>{grade}</Button>
+        ))}
+        <Button size="sm" disabled={gradeBusy} aria-pressed={data.list.school_grade === null}
+          variant={data.list.school_grade === null ? "secondary" : "ghost"}
+          onClick={() => setSchoolGrade(null)}>Non classée</Button>
       </div>
 
       <section className="word-card p-5">

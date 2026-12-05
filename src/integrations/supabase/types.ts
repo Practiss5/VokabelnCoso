@@ -893,6 +893,7 @@ export type Database = {
           folder_id: string | null
           id: string
           level: string
+          school_grade: string | null
           teacher_id: string
           title: string
         }
@@ -903,6 +904,7 @@ export type Database = {
           folder_id?: string | null
           id?: string
           level?: string
+          school_grade?: string | null
           teacher_id: string
           title: string
         }
@@ -912,6 +914,7 @@ export type Database = {
           folder_id?: string | null
           id?: string
           level?: string
+          school_grade?: string | null
           teacher_id?: string
           title?: string
         }

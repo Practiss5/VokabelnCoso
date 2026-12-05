@@ -4,6 +4,8 @@
 - Devoirs (règle 80 % QCM / 60 % écrit), série 🔥, classeurs partageables, audio, prononciation 🎙️, fiches de contrôle (Word/CSV), cartes à relier, mode sombre, QCM inversé, historique masqué, choix du mode par l'élève.
 
 ## En cours
+- [x] Bibliothèque commune — étape 1 : degré scolaire 9H/10H/11H sur chaque liste, sans modifier A1/A2/B1 ; champ présent, 10 tests passés, boutons vérifiés dans le compte enseignant sur mobile et ordinateur. Sauvegarde réelle non exercée ; écran non publié.
+- [ ] Bibliothèque commune — étapes suivantes : partage réservé aux enseignants approuvés, onglets 9H/10H/11H, aperçu et copie indépendante ; suspendues après étape 1 à la demande de Maxime pour limiter les crédits.
 - [x] Gestion des collègues depuis le compte responsable : activation réelle d’un compte temporaire, accès enseignant relu et refus des autres comptes vérifiés ; non publié.
 - [x] Réponses hors sélection sauvegardées sans rejet ; rattachement direct et atomique au devoir via la fonction existante, sans retoucher l’historique ; écran de chargement avant les exercices. 62 tests passent et une réponse réelle du compte Eleve Test est enregistrée avec le bon devoir.
 - [x] Alerte près de la mascotte pour les duels en attente, accès direct à la question ; vérifiée sur téléphone avec un défi simulé (aucun défi actif du compte test).
