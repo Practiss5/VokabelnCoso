@@ -892,6 +892,7 @@ export type Database = {
           description: string
           folder_id: string | null
           id: string
+          is_shared: boolean
           level: string
           school_grade: string | null
           teacher_id: string
@@ -903,6 +904,7 @@ export type Database = {
           description?: string
           folder_id?: string | null
           id?: string
+          is_shared?: boolean
           level?: string
           school_grade?: string | null
           teacher_id: string
@@ -913,6 +915,7 @@ export type Database = {
           description?: string
           folder_id?: string | null
           id?: string
+          is_shared?: boolean
           level?: string
           school_grade?: string | null
           teacher_id?: string
@@ -1048,6 +1051,7 @@ export type Database = {
         }[]
       }
       copy_folder: { Args: { _code: string }; Returns: string }
+      copy_school_list: { Args: { _list: string }; Returns: string }
       decide_teacher_request: {
         Args: { _approve: boolean; _user: string }
         Returns: string
@@ -1189,8 +1193,34 @@ export type Database = {
         }
       }
       save_my_outfit: { Args: { _outfit: Json }; Returns: undefined }
+      school_shared_lists: {
+        Args: { _grade?: string; _offset?: number }
+        Returns: {
+          author: string
+          description: string
+          id: string
+          is_mine: boolean
+          level: string
+          school_grade: string
+          title: string
+          word_count: number
+        }[]
+      }
+      school_shared_words: {
+        Args: { _list: string; _offset?: number }
+        Returns: {
+          example_de: string
+          example_fr: string
+          french: string
+          german: string
+        }[]
+      }
       set_homework_archived: {
         Args: { _archived: boolean; _hw: string }
+        Returns: undefined
+      }
+      set_school_list_shared: {
+        Args: { _list: string; _shared: boolean }
         Returns: undefined
       }
       start_duel: {

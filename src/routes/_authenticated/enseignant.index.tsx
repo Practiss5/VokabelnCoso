@@ -9,6 +9,7 @@ import { TeacherOnly } from "@/components/TeacherOnly";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TeacherManagement } from "@/components/TeacherManagement";
+import { ShareSchoolList } from "@/components/ShareSchoolList";
 
 export const Route = createFileRoute("/_authenticated/enseignant/")({
   head: () => ({ meta: [{ title: "Espace enseignant — Vocabulaire Allemand" }, { name: "description", content: "Classes et listes de vocabulaire." }, { property: "og:title", content: "Espace enseignant — Vocabulaire Allemand" }, { property: "og:description", content: "Classes et listes de vocabulaire." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -77,7 +78,7 @@ function Classes() {
   );
 }
 
-type L = { id: string; title: string; folder_id: string | null; words: unknown };
+type L = { id: string; title: string; folder_id: string | null; words: unknown; is_shared: boolean; school_grade: string | null };
 function Lists() {
   const { data: me } = useSuspenseQuery(meQuery);
   const qc = useQueryClient();
@@ -88,7 +89,7 @@ function Lists() {
     queryKey: ["lists"],
     queryFn: async () => {
       const [lists, folders, classes] = await Promise.all([
-        supabase.from("vocab_lists").select("id, title, folder_id, words(count)").eq("teacher_id", me!.id).order("created_at"),
+        supabase.from("vocab_lists").select("id, title, folder_id, is_shared, school_grade, words(count)").eq("teacher_id", me!.id).order("created_at"),
         supabase.from("list_folders").select("id, name, share_code").eq("teacher_id", me!.id).order("name"),
         supabase.from("classes").select("id, name").eq("teacher_id", me!.id).order("name"),
       ]);
@@ -130,21 +131,26 @@ function Lists() {
     if (error) toast.error(error.message); else toast.success(`${ids.length} listes attribuées à la classe`);
   }
   const row = (l: L) => (
-    <li key={l.id} className="flex items-center justify-between gap-2 py-2">
+    <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
       <Link to="/enseignant/listes/$listId" params={{ listId: l.id }} className="min-w-0 flex-1 py-1 hover:underline">
         <span className="font-medium">{l.title}</span>{" "}
         <span className="text-sm text-muted-foreground">· {(l.words as { count: number }[])[0]?.count ?? 0} mots</span>
+        {l.school_grade && <span className="ml-2 text-sm text-muted-foreground">{l.school_grade}</span>}
       </Link>
       <select aria-label={`Classeur de ${l.title}`} value={l.folder_id ?? ""} onChange={(e) => move(l.id, e.target.value)} className="h-9 max-w-36 rounded-md border border-input bg-background px-2 text-sm">
         <option value="">Sans classeur</option>
         {data!.folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
       </select>
+      <ShareSchoolList id={l.id} title={l.title} shared={l.is_shared} />
     </li>
   );
   const loose = data?.lists.filter((l) => !l.folder_id || !data.folders.some((f) => f.id === l.folder_id)) ?? [];
   return (
     <section className="word-card p-5">
-      <h2 className="text-2xl font-bold">Mes listes</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-2xl font-bold">Mes listes</h2>
+        <Button asChild variant="outline"><Link to="/enseignant/bibliotheque">Bibliothèque de l’école</Link></Button>
+      </div>
       <form onSubmit={create} className="mt-4 flex gap-2">
         <Input required placeholder="Titre (ex. La maison)" value={title} onChange={(e) => setTitle(e.target.value)} />
         <Button type="submit">Créer</Button>

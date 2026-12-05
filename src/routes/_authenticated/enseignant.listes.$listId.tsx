@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { GermanAudio } from "@/components/GermanAudio";
 import { SCHOOL_GRADES, type SchoolGrade } from "@/lib/school-grade";
+import { ShareSchoolList } from "@/components/ShareSchoolList";
 import { duplicateIndexes, duplicateWordIds, isDuplicateGerman, normGerman, parseImport, type ImportRow } from "@/lib/import";
 
 export const Route = createFileRoute("/_authenticated/enseignant/listes/$listId")({
@@ -37,7 +38,7 @@ function ListEditor() {
     queryKey: key,
     queryFn: async () => {
       const [list, words, classes, assigned] = await Promise.all([
-        supabase.from("vocab_lists").select("id, title, level, school_grade").eq("id", listId).single(),
+        supabase.from("vocab_lists").select("id, title, level, school_grade, is_shared").eq("id", listId).single(),
         supabase.from("words").select("id, german, french, example_de, example_fr").eq("list_id", listId).order("created_at"),
         supabase.from("classes").select("id, name").eq("teacher_id", me!.id).order("name"),
         supabase.from("list_assignments").select("class_id").eq("list_id", listId),
@@ -145,6 +146,7 @@ function ListEditor() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Input defaultValue={data.list.title} onBlur={(e) => rename(e.target.value)} className="h-auto border-0 bg-transparent px-0 font-display text-4xl font-bold shadow-none" />
         <div className="flex flex-wrap gap-2">
+          <ShareSchoolList id={listId} title={data.list.title} shared={data.list.is_shared} />
           <Button asChild variant="outline"><Link to="/enseignant/fiche/$listId" params={{ listId: data.list.id }}>🖨️ Fiche de contrôle</Link></Button>
           <Button variant="destructive" onClick={deleteList}>Supprimer la liste</Button>
         </div>

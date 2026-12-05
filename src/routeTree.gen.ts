@@ -17,6 +17,7 @@ import { Route as AuthenticatedEspaceRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedEleveIndexRouteImport } from './routes/_authenticated/eleve.index'
 import { Route as AuthenticatedEleveSeanceRouteImport } from './routes/_authenticated/eleve.seance'
 import { Route as AuthenticatedEnseignantIndexRouteImport } from './routes/_authenticated/enseignant.index'
+import { Route as AuthenticatedEnseignantBibliothequeRouteImport } from './routes/_authenticated/enseignant.bibliotheque'
 import { Route as AuthenticatedEleveReviserListIdRouteImport } from './routes/_authenticated/eleve.reviser.$listId'
 import { Route as AuthenticatedEnseignantBilanClassIdRouteImport } from './routes/_authenticated/enseignant.bilan.$classId'
 import { Route as AuthenticatedEnseignantClassesClassIdRouteImport } from './routes/_authenticated/enseignant.classes.$classId'
@@ -65,6 +66,12 @@ const AuthenticatedEnseignantIndexRoute =
     path: '/enseignant/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedEnseignantBibliothequeRoute =
+  AuthenticatedEnseignantBibliothequeRouteImport.update({
+    id: '/enseignant/bibliotheque',
+    path: '/enseignant/bibliotheque',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedEleveReviserListIdRoute =
   AuthenticatedEleveReviserListIdRouteImport.update({
     id: '/eleve/reviser/$listId',
@@ -108,6 +115,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/espace': typeof AuthenticatedEspaceRoute
   '/eleve/seance': typeof AuthenticatedEleveSeanceRoute
+  '/enseignant/bibliotheque': typeof AuthenticatedEnseignantBibliothequeRoute
   '/eleve/': typeof AuthenticatedEleveIndexRoute
   '/enseignant/': typeof AuthenticatedEnseignantIndexRoute
   '/eleve/reviser/$listId': typeof AuthenticatedEleveReviserListIdRoute
@@ -123,6 +131,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/espace': typeof AuthenticatedEspaceRoute
   '/eleve/seance': typeof AuthenticatedEleveSeanceRoute
+  '/enseignant/bibliotheque': typeof AuthenticatedEnseignantBibliothequeRoute
   '/eleve': typeof AuthenticatedEleveIndexRoute
   '/enseignant': typeof AuthenticatedEnseignantIndexRoute
   '/eleve/reviser/$listId': typeof AuthenticatedEleveReviserListIdRoute
@@ -140,6 +149,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/espace': typeof AuthenticatedEspaceRoute
   '/_authenticated/eleve/seance': typeof AuthenticatedEleveSeanceRoute
+  '/_authenticated/enseignant/bibliotheque': typeof AuthenticatedEnseignantBibliothequeRoute
   '/_authenticated/eleve/': typeof AuthenticatedEleveIndexRoute
   '/_authenticated/enseignant/': typeof AuthenticatedEnseignantIndexRoute
   '/_authenticated/eleve/reviser/$listId': typeof AuthenticatedEleveReviserListIdRoute
@@ -157,6 +167,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/espace'
     | '/eleve/seance'
+    | '/enseignant/bibliotheque'
     | '/eleve/'
     | '/enseignant/'
     | '/eleve/reviser/$listId'
@@ -172,6 +183,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/espace'
     | '/eleve/seance'
+    | '/enseignant/bibliotheque'
     | '/eleve'
     | '/enseignant'
     | '/eleve/reviser/$listId'
@@ -188,6 +200,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/_authenticated/espace'
     | '/_authenticated/eleve/seance'
+    | '/_authenticated/enseignant/bibliotheque'
     | '/_authenticated/eleve/'
     | '/_authenticated/enseignant/'
     | '/_authenticated/eleve/reviser/$listId'
@@ -263,6 +276,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedEnseignantIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/enseignant/bibliotheque': {
+      id: '/_authenticated/enseignant/bibliotheque'
+      path: '/enseignant/bibliotheque'
+      fullPath: '/enseignant/bibliotheque'
+      preLoaderRoute: typeof AuthenticatedEnseignantBibliothequeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/eleve/reviser/$listId': {
       id: '/_authenticated/eleve/reviser/$listId'
       path: '/eleve/reviser/$listId'
@@ -311,6 +331,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedEspaceRoute: typeof AuthenticatedEspaceRoute
   AuthenticatedEleveSeanceRoute: typeof AuthenticatedEleveSeanceRoute
+  AuthenticatedEnseignantBibliothequeRoute: typeof AuthenticatedEnseignantBibliothequeRoute
   AuthenticatedEleveIndexRoute: typeof AuthenticatedEleveIndexRoute
   AuthenticatedEnseignantIndexRoute: typeof AuthenticatedEnseignantIndexRoute
   AuthenticatedEleveReviserListIdRoute: typeof AuthenticatedEleveReviserListIdRoute
@@ -324,6 +345,8 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedEspaceRoute: AuthenticatedEspaceRoute,
   AuthenticatedEleveSeanceRoute: AuthenticatedEleveSeanceRoute,
+  AuthenticatedEnseignantBibliothequeRoute:
+    AuthenticatedEnseignantBibliothequeRoute,
   AuthenticatedEleveIndexRoute: AuthenticatedEleveIndexRoute,
   AuthenticatedEnseignantIndexRoute: AuthenticatedEnseignantIndexRoute,
   AuthenticatedEleveReviserListIdRoute: AuthenticatedEleveReviserListIdRoute,
