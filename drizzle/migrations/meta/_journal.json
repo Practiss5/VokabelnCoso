@@ -323,6 +323,27 @@
       "when": 1796504802101,
       "tag": "0045_teacher_role_checks_and_outfit_unlocks",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796683743658,
+      "tag": "0046_verify_all_outfit_accessory_unlocks",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796683778609,
+      "tag": "0047_allow_service_outfit_unlock_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796683882465,
+      "tag": "0048_fix_compound_word_outfit_unlock_check",
+      "breakpoints": true
     }
   ]
 }

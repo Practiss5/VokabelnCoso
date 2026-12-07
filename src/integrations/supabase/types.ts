@@ -1230,6 +1230,25 @@ export type Database = {
       start_match_session: { Args: { _list: string }; Returns: Json }
       step_interval: { Args: { _step: number }; Returns: string }
       student_can_access_list: { Args: { _list: string }; Returns: boolean }
+      student_homework_done: {
+        Args: { _cutoff?: string; _homework: string; _student: string }
+        Returns: boolean
+      }
+      student_homework_group_done: {
+        Args: {
+          _coverage: boolean
+          _created: string
+          _cutoff?: string
+          _due: string
+          _homework: string
+          _needs: Json
+          _pct: number
+          _student: string
+          _words: string[]
+        }
+        Returns: boolean
+      }
+      student_outfit_unlocks: { Args: { _student: string }; Returns: string[] }
       update_my_name: { Args: { _name: string }; Returns: undefined }
     }
     Enums: {
