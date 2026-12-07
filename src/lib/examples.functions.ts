@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { exampleSelectionSchema, exampleWordIds, selectedExampleWords } from "@/lib/example-selection";
 
 const LEVEL_HINTS: Record<string, string> = {
   A1: "A1 : phrases très courtes (5-8 mots), présent, vocabulaire très courant.",
@@ -11,16 +11,19 @@ const LEVEL_HINTS: Record<string, string> = {
 /** Teacher-only: AI proposes example sentences (with [gap]) for a list, or one word of it. */
 export const generateExamples = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ listId: z.string().uuid(), wordId: z.string().uuid().optional() }).parse(d))
+  .inputValidator((d) => exampleSelectionSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { data: isTeacher } = await supabase.rpc("has_role", { _user_id: userId, _role: "teacher" });
     if (!isTeacher) throw new Error("Réservé aux enseignants");
     const list = await supabase.from("vocab_lists").select("id, level").eq("id", data.listId).single();
     if (list.error) throw new Error("Liste introuvable");
-    let q = supabase.from("words").select("id, german, french, example_de").eq("list_id", data.listId);
-    if (data.wordId) q = q.eq("id", data.wordId);
-    const words = ((await q).data ?? []).filter((w) => data.wordId || !w.example_de.trim()).slice(0, 40);
+    const idsToGenerate = exampleWordIds(data);
+    const resultWords = await supabase.from("words").select("id, german, french, example_de")
+      .eq("list_id", data.listId).in("id", idsToGenerate);
+    if (resultWords.error) throw new Error("Impossible de charger les mots sélectionnés.");
+    const words = selectedExampleWords(resultWords.data ?? [], idsToGenerate);
+    if (words.length !== idsToGenerate.length) throw new Error("Certains mots sélectionnés ne sont plus disponibles dans cette liste.");
     if (!words.length) return { updated: 0 };
 
     const apiKey = process.env["LOVABLE_API_KEY"];

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { generateExamples } from "@/lib/examples.functions";
+import { EXAMPLE_BATCH_SIZE } from "@/lib/example-selection";
 import { supabase } from "@/integrations/supabase/client";
 import { meQuery } from "@/lib/session";
 import { AppShell } from "@/components/AppShell";
@@ -40,7 +41,7 @@ function ListEditor() {
       const [list, words, classes, assigned] = await Promise.all([
         supabase.from("vocab_lists").select("id, title, level, school_grade, is_shared").eq("id", listId).single(),
         supabase.from("words").select("id, german, french, example_de, example_fr").eq("list_id", listId).order("created_at"),
-        supabase.from("classes").select("id, name").eq("teacher_id", me!.id).order("name"),
+        supabase.from("classes").select("id, name").eq("teacher_id", me?.id ?? "").order("name"),
         supabase.from("list_assignments").select("class_id").eq("list_id", listId),
       ]);
       if (list.error) throw list.error;
@@ -96,14 +97,31 @@ function ListEditor() {
 
   const gen = useServerFn(generateExamples);
   const [genBusy, setGenBusy] = useState(false);
-  async function generateAll() {
+  const [selectedWordIds, setSelectedWordIds] = useState<Set<string>>(new Set());
+  const selectedWords = (data?.words ?? []).filter((word) => selectedWordIds.has(word.id));
+  function toggleWord(id: string, checked: boolean) {
+    setSelectedWordIds((current) => {
+      const next = new Set(current);
+      if (checked) next.add(id); else next.delete(id);
+      return next;
+    });
+  }
+  async function generateSelected() {
+    if (genBusy || !selectedWords.length) return;
+    if (selectedWords.some((word) => word.example_de.trim()) &&
+      !confirm("Remplacer les phrases existantes des mots sélectionnés ? Les autres mots resteront inchangés.")) return;
     setGenBusy(true);
+    let updated = 0;
     try {
-      const r = await gen({ data: { listId } });
-      toast.success(r.updated ? `${r.updated} phrases proposées — relisez-les ci-dessous` : "Tous les mots ont déjà une phrase");
-      refresh();
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Erreur"); }
-    finally { setGenBusy(false); }
+      for (let offset = 0; offset < selectedWords.length; offset += EXAMPLE_BATCH_SIZE) {
+        const wordIds = selectedWords.slice(offset, offset + EXAMPLE_BATCH_SIZE).map((word) => word.id);
+        const r = await gen({ data: { listId, wordIds } });
+        updated += r.updated;
+      }
+      toast.success(updated ? `${updated} phrases proposées — relisez-les ci-dessous` : "Aucune phrase n'a été proposée. Réessayez.");
+    } catch (e) {
+      toast.error(`${updated ? `${updated} phrases enregistrées. ` : ""}${e instanceof Error ? e.message : "Erreur"}`);
+    } finally { await refresh(); setGenBusy(false); }
   }
   async function setLevel(level: string) {
     const { error } = await supabase.from("vocab_lists").update({ level }).eq("id", listId);
@@ -189,9 +207,15 @@ function ListEditor() {
           <Input required placeholder="Français (ex. la maison)" value={fr} onChange={(e) => setFr(e.target.value)} />
           <Button type="submit">Ajouter</Button>
         </form>
-        <div className="mt-4 flex flex-col gap-2 rounded-lg bg-secondary p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-4 flex flex-col gap-3 rounded-lg bg-secondary p-3 text-sm">
           <span>Phrases d'exemple : {data.words.length - missing}/{data.words.length}. Écrivez le mot à trouver entre crochets : <code>Ich habe einen [Hund].</code></span>
-          <Button size="sm" disabled={genBusy || missing === 0} onClick={generateAll}>{genBusy ? "Génération…" : `✨ Proposer les phrases (${data.list.level})`}</Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <span role="status" className="font-medium">{selectedWords.length} mot(s) sélectionné(s)</span>
+            <Button size="sm" variant="outline" disabled={genBusy || !data.words.length} onClick={() => setSelectedWordIds(new Set(data.words.map((word) => word.id)))}>Tout cocher</Button>
+            <Button size="sm" variant="outline" disabled={genBusy || missing === 0} onClick={() => setSelectedWordIds(new Set(data.words.filter((word) => !word.example_de.trim()).map((word) => word.id)))}>Sélectionner sans phrase</Button>
+            <Button size="sm" variant="ghost" disabled={genBusy || !selectedWords.length} onClick={() => setSelectedWordIds(new Set())}>Tout décocher</Button>
+          </div>
+          <Button size="sm" className="h-auto min-h-9 self-start whitespace-normal text-left" disabled={genBusy || !selectedWords.length} onClick={generateSelected}>{genBusy ? "Génération…" : `✨ Proposer les phrases pour la sélection (${selectedWords.length})`}</Button>
         </div>
         {dupIds.size > 0 && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive bg-destructive/10 p-3 text-sm">
@@ -200,7 +224,7 @@ function ListEditor() {
           </div>
         )}
         <ul className="mt-4 divide-y">
-          {data.words.map((w) => <WordRow key={w.id} word={w} listId={listId} duplicate={dupIds.has(w.id)} allWords={data.words} onChange={refresh} />)}
+          {data.words.map((w) => <WordRow key={w.id} word={w} listId={listId} duplicate={dupIds.has(w.id)} allWords={data.words} onChange={refresh} selected={selectedWordIds.has(w.id)} selectionBusy={genBusy} onSelect={(checked) => toggleWord(w.id, checked)} />)}
         </ul>
         <details className="mt-6">
           <summary className="cursor-pointer text-sm font-medium">📥 Import rapide (Quizlet, Excel, Word)</summary>
@@ -245,7 +269,7 @@ function ListEditor() {
 }
 
 type W = { id: string; german: string; french: string; example_de: string; example_fr: string };
-function WordRow({ word, listId, duplicate, allWords, onChange }: { word: W; listId: string; duplicate: boolean; allWords: W[]; onChange: () => void }) {
+function WordRow({ word, listId, duplicate, allWords, onChange, selected, selectionBusy, onSelect }: { word: W; listId: string; duplicate: boolean; allWords: W[]; onChange: () => void; selected: boolean; selectionBusy: boolean; onSelect: (checked: boolean) => void }) {
   const [editing, setEditing] = useState(false);
   const [de, setDe] = useState(word.german);
   const [fr, setFr] = useState(word.french);
@@ -287,6 +311,7 @@ function WordRow({ word, listId, duplicate, allWords, onChange }: { word: W; lis
     );
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-2">
+      <Checkbox aria-label={`Sélectionner ${word.german} pour une phrase IA`} checked={selected} disabled={selectionBusy || busy} onCheckedChange={(value) => onSelect(value === true)} />
       <div className="min-w-0 flex-1 basis-64">
         <div className="flex items-center gap-2">
           <span className="min-w-0 break-words"><b>{word.german}</b> {duplicate && <span title="Ce mot apparaît plusieurs fois dans la liste">⚠️</span>} <span className="text-muted-foreground">— {word.french}</span></span>
@@ -298,9 +323,9 @@ function WordRow({ word, listId, duplicate, allWords, onChange }: { word: W; lis
         </div>}
       </div>
       <span className="flex shrink-0 flex-wrap justify-end gap-1">
-        <Button size="sm" variant="ghost" disabled={busy} onClick={propose}>{busy ? "…" : "✨ Phrase"}</Button>
-        <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>Modifier</Button>
-        <Button size="sm" variant="ghost" onClick={remove}>Supprimer</Button>
+        <Button size="sm" variant="ghost" disabled={busy || selectionBusy} onClick={propose}>{busy ? "…" : "✨ Phrase"}</Button>
+        <Button size="sm" variant="ghost" disabled={busy || selectionBusy} onClick={() => setEditing(true)}>Modifier</Button>
+        <Button size="sm" variant="ghost" disabled={busy || selectionBusy} onClick={remove}>Supprimer</Button>
       </span>
     </li>
   );

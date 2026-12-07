@@ -4,6 +4,7 @@
 - Devoirs (règle 80 % QCM / 60 % écrit), série 🔥, classeurs partageables, audio, prononciation 🎙️, fiches de contrôle (Word/CSV), cartes à relier, mode sombre, QCM inversé, historique masqué, choix du mode par l'élève.
 
 ## En cours
+- [x] Phrases IA : cases à cocher par mot, sélection rapide et génération ciblée ; 4 tests passent, phrase réelle sauvegardée et relue sur un seul mot avec compte enseignant temporaire, autres mots inchangés, ordinateur/mobile vérifiés. Liste temporaire supprimée ; non publié.
 - [x] Bibliothèque commune — étape 1 : degré scolaire 9H/10H/11H sur chaque liste, sans modifier A1/A2/B1 ; champ présent, 10 tests passés, boutons vérifiés dans le compte enseignant sur mobile et ordinateur. Sauvegarde réelle non exercée ; écran non publié.
 - [x] Bibliothèque commune — étape 2 : partage/retrait sur chaque liste, bibliothèque filtrée 9H/10H/11H, aperçu et copie indépendante réservés aux enseignants approuvés ; copie et modification réelles vérifiées avec un compte temporaire, refus élève/visiteur contrôlés, 14 tests passent, affichage mobile/ordinateur vérifié ; non publié. Listes temporaires supprimées, devoirs et historique inchangés.
 - [x] Gestion des collègues depuis le compte responsable : activation réelle d’un compte temporaire, accès enseignant relu et refus des autres comptes vérifiés ; non publié.
