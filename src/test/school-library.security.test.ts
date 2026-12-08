@@ -3,6 +3,7 @@ import postgres from "postgres";
 
 const signatures = [
   "public.school_shared_lists(text,integer)",
+  "public.school_search_shared_lists(text,text,integer)",
   "public.school_shared_words(uuid,integer)",
   "public.copy_school_list(uuid)",
   "public.set_school_list_shared(uuid,boolean)",

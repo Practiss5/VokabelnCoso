@@ -1193,6 +1193,19 @@ export type Database = {
         }
       }
       save_my_outfit: { Args: { _outfit: Json }; Returns: undefined }
+      school_search_shared_lists: {
+        Args: { _grade?: string; _offset?: number; _search?: string }
+        Returns: {
+          author: string
+          description: string
+          id: string
+          is_mine: boolean
+          level: string
+          school_grade: string
+          title: string
+          word_count: number
+        }[]
+      }
       school_shared_lists: {
         Args: { _grade?: string; _offset?: number }
         Returns: {

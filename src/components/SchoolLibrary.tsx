@@ -1,33 +1,47 @@
-import { Suspense, useState } from "react";
+import { Suspense, useDeferredValue, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { Copy, Eye, ChevronLeft, ChevronRight } from "lucide-react";
+import { Copy, Eye, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { schoolLibraryQuery, schoolWordsQuery } from "@/lib/school-library";
 import { SCHOOL_GRADES } from "@/lib/school-grade";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 export function SchoolLibrary() {
   const [grade, setGrade] = useState("all");
   const [page, setPage] = useState(0);
+  const [search, setSearch] = useState("");
+  const filters = useDeferredValue({ grade, page, search });
+  const pending = grade !== filters.grade || page !== filters.page || search !== filters.search;
+  function clearSearch() { setSearch(""); setPage(0); }
   return <div className="space-y-6">
     <Link to="/enseignant" className="text-sm underline">← Mes classes et listes</Link>
     <h1 className="text-3xl font-bold">Bibliothèque de l’école</h1>
+    <div className="relative max-w-xl">
+      <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Input type="text" role="searchbox" inputMode="search" aria-label="Rechercher par titre ou thème" placeholder="Rechercher par titre ou thème…" value={search}
+        onChange={event => { setSearch(event.target.value); setPage(0); }} className="pr-12 pl-10" />
+      {search && <Button size="icon" variant="ghost" aria-label="Effacer la recherche" title="Effacer la recherche"
+        onClick={clearSearch} className="absolute top-1/2 right-1 size-8 -translate-y-1/2"><X className="size-4" /></Button>}
+    </div>
     <div role="group" aria-label="Filtrer par degré scolaire" className="flex flex-wrap gap-2">
       {[{ value: "all", label: "Toutes" }, ...SCHOOL_GRADES.map(value => ({ value, label: value })), { value: "unclassified", label: "Non classées" }].map(filter =>
         <Button key={filter.value} variant={grade === filter.value ? "default" : "outline"} aria-pressed={grade === filter.value}
           onClick={() => { setGrade(filter.value); setPage(0); }}>{filter.label}</Button>)}
     </div>
-    <Suspense fallback={<p role="status">Chargement des listes…</p>}>
-      <SharedLists grade={grade} page={page} setPage={setPage} />
-    </Suspense>
+    <div aria-busy={pending} className={pending ? "opacity-60" : ""}>
+      <Suspense fallback={<p role="status">Chargement des listes…</p>}>
+        <SharedLists grade={filters.grade} page={filters.page} search={filters.search} setPage={setPage} clearSearch={clearSearch} />
+      </Suspense>
+    </div>
   </div>;
 }
 
-function SharedLists({ grade, page, setPage }: { grade: string; page: number; setPage: (page: number) => void }) {
-  const { data } = useSuspenseQuery(schoolLibraryQuery(grade, page));
+function SharedLists({ grade, page, search, setPage, clearSearch }: { grade: string; page: number; search: string; setPage: (page: number) => void; clearSearch: () => void }) {
+  const { data } = useSuspenseQuery(schoolLibraryQuery(grade, page, search));
   const qc = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ id: string; title: string; count: number } | null>(null);
@@ -46,7 +60,10 @@ function SharedLists({ grade, page, setPage }: { grade: string; page: number; se
     finally { setBusy(null); }
   }
   return <>
-    {data.length === 0 && <p className="py-6 text-muted-foreground">Aucune liste partagée pour ce degré.</p>}
+    {data.length === 0 && <div role="status" className="space-y-3 py-6">
+      <p className="text-muted-foreground">{search.trim() ? "Aucune liste ne correspond à votre recherche pour ce degré." : "Aucune liste partagée pour ce degré."}</p>
+      {search.trim() && <Button variant="outline" onClick={clearSearch}><X className="size-4" />Effacer la recherche</Button>}
+    </div>}
     <ul className="grid gap-4 md:grid-cols-2">
       {data.map(list => <li key={list.id} className="min-w-0 rounded-lg border bg-card p-4">
         <div className="flex items-start justify-between gap-3">
