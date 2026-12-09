@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TeacherManagement } from "@/components/TeacherManagement";
 import { ShareSchoolList } from "@/components/ShareSchoolList";
+import { Search, X } from "lucide-react";
+import { matchesListSearch } from "@/lib/list-search";
 
 export const Route = createFileRoute("/_authenticated/enseignant/")({
   head: () => ({ meta: [{ title: "Espace enseignant — Vocabulaire Allemand" }, { name: "description", content: "Classes et listes de vocabulaire." }, { property: "og:title", content: "Espace enseignant — Vocabulaire Allemand" }, { property: "og:description", content: "Classes et listes de vocabulaire." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -78,18 +80,19 @@ function Classes() {
   );
 }
 
-type L = { id: string; title: string; folder_id: string | null; words: unknown; is_shared: boolean; school_grade: string | null };
+type L = { id: string; title: string; description: string; folder_id: string | null; words: unknown; is_shared: boolean; school_grade: string | null };
 function Lists() {
   const { data: me } = useSuspenseQuery(meQuery);
   const qc = useQueryClient();
   const [title, setTitle] = useState("");
   const [folderName, setFolderName] = useState("");
   const [shareCode, setShareCode] = useState("");
+  const [search, setSearch] = useState("");
   const { data } = useQuery({
     queryKey: ["lists"],
     queryFn: async () => {
       const [lists, folders, classes] = await Promise.all([
-        supabase.from("vocab_lists").select("id, title, folder_id, is_shared, school_grade, words(count)").eq("teacher_id", me!.id).order("created_at"),
+        supabase.from("vocab_lists").select("id, title, description, folder_id, is_shared, school_grade, words(count)").eq("teacher_id", me?.id ?? "").order("created_at"),
         supabase.from("list_folders").select("id, name, share_code").eq("teacher_id", me!.id).order("name"),
         supabase.from("classes").select("id, name").eq("teacher_id", me!.id).order("name"),
       ]);
@@ -144,13 +147,20 @@ function Lists() {
       <ShareSchoolList id={l.id} title={l.title} shared={l.is_shared} />
     </li>
   );
-  const loose = data?.lists.filter((l) => !l.folder_id || !data.folders.some((f) => f.id === l.folder_id)) ?? [];
+  const filteredLists = data?.lists.filter((l) => matchesListSearch(l, search)) ?? [];
+  const loose = filteredLists.filter((l) => !l.folder_id || !data?.folders.some((f) => f.id === l.folder_id));
   return (
     <section className="word-card p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl font-bold">Mes listes</h2>
         <Button asChild variant="outline"><Link to="/enseignant/bibliotheque">Bibliothèque de l’école</Link></Button>
       </div>
+      <div className="relative mt-4">
+        <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input type="text" inputMode="search" role="searchbox" aria-label="Rechercher dans Mes listes par titre ou thème" placeholder="Rechercher par titre ou thème…" value={search} onChange={(e) => setSearch(e.target.value)} className="pr-12 pl-10" />
+        {search && <Button size="icon" variant="ghost" aria-label="Effacer la recherche dans Mes listes" title="Effacer la recherche" onClick={() => setSearch("")} className="absolute top-1/2 right-1 size-8 -translate-y-1/2"><X className="size-4" /></Button>}
+      </div>
+      {search.trim() && data && <p role="status" className="mt-2 text-sm text-muted-foreground">{filteredLists.length} liste{filteredLists.length > 1 ? "s" : ""} trouvée{filteredLists.length > 1 ? "s" : ""}</p>}
       <form onSubmit={create} className="mt-4 flex gap-2">
         <Input required placeholder="Titre (ex. La maison)" value={title} onChange={(e) => setTitle(e.target.value)} />
         <Button type="submit">Créer</Button>
@@ -165,7 +175,8 @@ function Lists() {
       </form>
       <div className="mt-4 space-y-3">
         {data?.folders.map((f) => {
-          const inside = data.lists.filter((l) => l.folder_id === f.id);
+          const inside = filteredLists.filter((l) => l.folder_id === f.id);
+          if (search.trim() && inside.length === 0) return null;
           return (
             <details key={f.id} open className="rounded-lg border p-3">
               <summary className="cursor-pointer text-lg font-bold">📁 {f.name} <span className="text-sm font-normal text-muted-foreground">({inside.length} listes)</span></summary>
@@ -191,6 +202,10 @@ function Lists() {
           </div>
         )}
         {data?.lists.length === 0 && <p className="text-sm text-muted-foreground">Aucune liste pour l'instant.</p>}
+        {data && data.lists.length > 0 && search.trim() && filteredLists.length === 0 && <div className="space-y-2">
+          <p className="text-sm text-muted-foreground">Aucune liste ne correspond à votre recherche.</p>
+          <Button variant="outline" onClick={() => setSearch("")}><X className="size-4" />Effacer la recherche</Button>
+        </div>}
       </div>
     </section>
   );
