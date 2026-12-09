@@ -351,6 +351,13 @@
       "when": 1796760696702,
       "tag": "0049_school_library_title_theme_search",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796837123224,
+      "tag": "0050_teacher_activation_identifier_only",
+      "breakpoints": true
     }
   ]
 }

@@ -46,27 +46,25 @@ async def main():
         assert (await rpc(anonymous, 'activate_teacher', {'_identifier': os.environ['TEST_TEACHER_EMAIL']}))['denied']
         print('PASS: activation interdite sans connexion.')
 
-        # Rule: activation of an existing colleague persists teacher access.
+        # Rule: an e-mail address is never proof of identity, so the manager cannot activate one.
         await owner.get_by_role('button', name='Gérer les enseignants').click()
-        await owner.get_by_label('Identifiant du collègue').fill(os.environ['TEST_TEACHER_EMAIL'])
+        await owner.get_by_label('Identifiant enseignant du collègue').fill(os.environ['TEST_TEACHER_EMAIL'])
         await owner.get_by_role('button', name='Activer l’accès enseignant').click()
-        await owner.get_by_role('status').filter(has_text='Accès enseignant activé').wait_for()
+        await owner.get_by_role('alert').filter(has_text='adresse e-mail ne peut pas être activée').wait_for()
         roles = await colleague.evaluate("""async () => {
             const {supabase} = await import('/src/integrations/supabase/client.ts');
             const {data, error} = await supabase.from('user_roles').select('role');
             if (error) throw new Error('Impossible de relire les rôles');
             return data.map(row => row.role);
         }""")
-        assert roles == ['teacher'], roles
-        await colleague.goto('http://localhost:8080/enseignant/', wait_until='networkidle')
-        await colleague.get_by_role('heading', name='Mes classes', exact=True).wait_for()
-        print('PASS: activation réelle enregistrée et espace enseignant accessible.')
+        assert 'teacher' not in roles, roles
+        print('PASS: un compte créé avec une adresse e-mail ne peut pas devenir enseignant.')
 
-        # Rule: adding a teacher never delegates management rights.
+        # Rule: an ordinary account never gets management rights.
         assert (await rpc(colleague, 'can_manage_teachers', {}))['data'] is False
         assert (await rpc(colleague, 'activate_teacher', {'_identifier': os.environ['TEST_TEACHER_EMAIL']}))['denied']
         assert await colleague.get_by_role('button', name='Gérer les enseignants').count() == 0
-        print('PASS: le collègue ajouté ne peut pas gérer les enseignants.')
+        print('PASS: un compte ordinaire ne peut pas gérer les enseignants.')
 
         # Rule: self-promotion to management is blocked at database level.
         denied = await colleague.evaluate("""async () => {
@@ -78,10 +76,7 @@ async def main():
         assert denied is True
         print('PASS: impossible de s’attribuer le droit de gestion.')
 
-        # Rule: repeating activation is harmless and does not create duplicate roles.
-        assert (await rpc(owner, 'activate_teacher', {'_identifier': os.environ['TEST_TEACHER_EMAIL']}))['data'] == 'already_active'
-        print('PASS: une seconde activation ne duplique pas les rôles.')
-        await owner.screenshot(path='/tmp/browser/teacher-management/activated.png')
+        await owner.screenshot(path='/tmp/browser/teacher-management/email-refused.png')
         await browser.close()
 
 if __name__ == '__main__':

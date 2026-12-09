@@ -26,7 +26,7 @@
 - Quiz in class (quiz_sessions/quiz_answers): teacher drives state via RLS, students read via quiz_for_me RPC (answers hidden until reveal) and answer via answerQuiz server fn (server-checked, timed). Why: no forged scores.
 - Avatar artwork uses shared MascotArt vector coordinates for body and accessory anchors; preserve stored outfit IDs. Why: wardrobe, duels and quiz avatars must stay aligned at every size without changing account data.
 - Active student exercises share ExerciseViewport (visualViewport-sized). Why: mobile keyboards must not hide validation.
-- Teacher activation uses authenticated, permission-checked database RPCs and a service-managed teacher_managers membership table; only existing non-student accounts can be promoted. Why: neither browser state nor editable account metadata may grant teacher or management privileges.
+- Teacher activation: manager-only RPCs + service-managed teacher_managers; activate_teacher takes teacher usernames with a pending request, never e-mails or student accounts. Why: auto-confirmed e-mails, browser state and metadata prove nothing.
 - Mixed QCM direction counters come from homeworkStatus (display only). Why: show partial work without changing completion.
 - PIN reset: unknown password + hashed one-time code (student_pin_resets) that chooseNewStudentPin requires; teachers update only label/revoked on student_codes. Why: no teacher PIN, no takeover via code alone.
 - No browser-stored Tetris scores (unverifiable).

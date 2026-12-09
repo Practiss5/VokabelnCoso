@@ -125,7 +125,7 @@ export function TeacherManagement() {
         </section>
         <form onSubmit={activate} className="space-y-4 border-t pt-4">
           <div className="space-y-2">
-            <Label htmlFor="colleague-identifier">Identifiant du collègue (ou e-mail de son compte existant)</Label>
+            <Label htmlFor="colleague-identifier">Identifiant enseignant du collègue (pas d’adresse e-mail)</Label>
             <Input id="colleague-identifier" value={identifier} onChange={(event) => { setIdentifier(event.target.value); setResult(null); setFailure(null); }} required minLength={3} maxLength={254} autoCapitalize="none" autoCorrect="off" disabled={busy} />
           </div>
           {failure && <p role="alert" className="text-sm text-destructive">{failure}</p>}
