@@ -402,6 +402,9 @@ export const HW_MODES: { id: HwMode; label: string }[] = [
   { id: "context", label: "Phrases à trou" },
 ];
 export const HW_RATES = [0.6, 0.7, 0.8, 0.9, 1] as const;
+/** Students a homework is given to: the chosen ones, or the whole class when none were chosen. */
+export const homeworkTargets = <S extends { id: string }>(students: S[], studentIds: string[] | null | undefined): S[] =>
+  studentIds ? students.filter((s) => studentIds.includes(s.id)) : students;
 export type QcmDirection = "mixed" | "fr_de" | "de_fr";
 export const QCM_DIRECTIONS: { id: QcmDirection; label: string }[] = [
   { id: "mixed", label: "Mixte" },

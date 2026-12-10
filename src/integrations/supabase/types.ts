@@ -165,6 +165,7 @@ export type Database = {
           instructions: string
           list_id: string
           requirements: Json | null
+          student_ids: string[] | null
           teacher_id: string
           word_ids: string[] | null
         }
@@ -179,6 +180,7 @@ export type Database = {
           instructions?: string
           list_id: string
           requirements?: Json | null
+          student_ids?: string[] | null
           teacher_id: string
           word_ids?: string[] | null
         }
@@ -192,6 +194,7 @@ export type Database = {
           instructions?: string
           list_id?: string
           requirements?: Json | null
+          student_ids?: string[] | null
           teacher_id?: string
           word_ids?: string[] | null
         }

@@ -153,3 +153,13 @@ describe("QCM directions in homework", () => {
     expect(homeworkStatus(["a"], [a("a", "listen_fr_de")], C2, D2, { listen_fr_de: 1 }).done).toBe(true);
   });
 });
+
+import { homeworkTargets } from "@/lib/vocab";
+describe("individual homework", () => {
+  const cls = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  it("goes to the whole class when no student is chosen", () => expect(homeworkTargets(cls, null)).toEqual(cls));
+  it("goes only to the chosen students", () => expect(homeworkTargets(cls, ["b"])).toEqual([{ id: "b" }]));
+  it("ignores chosen students who left the class", () => expect(homeworkTargets(cls, ["c", "gone"])).toEqual([{ id: "c" }]));
+  it("a duplicate goes back to the whole class", () =>
+    expect(dupPayload({ list_id: "L", instructions: "", word_ids: ["a"], requirements: null, student_ids: ["b"] } as Parameters<typeof dupPayload>[0], "T", "C2", "x")).not.toHaveProperty("student_ids"));
+});

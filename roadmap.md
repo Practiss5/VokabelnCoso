@@ -4,6 +4,7 @@
 - Devoirs (règle 80 % QCM / 60 % écrit), série 🔥, classeurs partageables, audio, prononciation 🎙️, fiches de contrôle (Word/CSV), cartes à relier, mode sombre, QCM inversé, historique masqué, choix du mode par l'élève.
 
 ## En cours
+- [x] Devoirs individuels : choix « Toute la classe » ou « Certains élèves seulement » à la création, suivi et bilan limités aux élèves choisis, rien de visible côté élève ; accès vérifié en base (élève choisi voit, camarade non, élève d’une autre classe refusé) et écran de choix vérifié ordinateur/mobile sans créer de devoir réel ; non publié.
 - [x] Recherche dans Mes listes : titre et description/thème, sans auteur ; 4 tests passent, recherche/effacement vérifiés sur 36 listes réelles dans le compte enseignant et sur mobile, classeurs et attributions inchangés ; non publié.
 - [x] Bibliothèque commune : recherche par titre et description/thème, sans auteur, combinée aux degrés ; 20 tests passent, résultats réels, pagination, effacement et affichage ordinateur/mobile vérifiés avec un compte temporaire. Listes d’essai supprimées ; non publié.
 - [x] Phrases IA : cases à cocher par mot, sélection rapide et génération ciblée ; 4 tests passent, phrase réelle sauvegardée et relue sur un seul mot avec compte enseignant temporaire, autres mots inchangés, ordinateur/mobile vérifiés. Liste temporaire supprimée ; non publié.

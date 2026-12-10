@@ -24,10 +24,10 @@ function Bilan() {
       const students = (await supabase.from("profiles").select("id, full_name").eq("class_id", classId).order("full_name")).data ?? [];
       const ids = students.map((s) => s.id);
       const [hw, codes] = await Promise.all([
-        supabase.from("homeworks").select("id, list_id, due_at, created_at, word_ids, requirements, coverage_rule, vocab_lists(title, words(id))").eq("class_id", classId).order("due_at"),
+        supabase.from("homeworks").select("id, list_id, due_at, created_at, word_ids, requirements, coverage_rule, student_ids, vocab_lists(title, words(id))").eq("class_id", classId).order("due_at"),
         supabase.from("student_codes").select("student_id, label").eq("class_id", classId),
       ]);
-      const hws = (hw.data ?? []) as unknown as (ReportHw & { vocab_lists: { title: string; words: { id: string }[] } | null })[];
+      const hws = (hw.data ?? []) as unknown as (ReportHw & { student_ids: string[] | null; vocab_lists: { title: string; words: { id: string }[] } | null })[];
       const reviews = ids.length ? await fetchAllReviews((f, t) => supabase.from("reviews").select("student_id, word_id, created_at, mode, correct, homework_id").in("student_id", ids).order("created_at").order("id").range(f, t)) : [];
       const times = hws.length ? (await supabase.from("homework_time").select("homework_id, student_id, seconds").in("homework_id", hws.map((h) => h.id))).data ?? [] : [];
       const listWords = new Map(hws.map((h) => [h.list_id, (h.vocab_lists?.words ?? []).map((w) => w.id)]));
@@ -35,7 +35,7 @@ function Bilan() {
       const rows = students.map((s) => ({
         id: s.id,
         name: label.get(s.id) || s.full_name || "Élève",
-        r: studentReport(hws, listWords, reviews.filter((x) => x.student_id === s.id), new Map(times.filter((t) => t.student_id === s.id).map((t) => [t.homework_id, t.seconds]))),
+        r: studentReport(hws.filter((h) => !h.student_ids || h.student_ids.includes(s.id)), listWords, reviews.filter((x) => x.student_id === s.id), new Map(times.filter((t) => t.student_id === s.id).map((t) => [t.homework_id, t.seconds]))),
       }));
       return { className: cls.data?.name ?? "", rows, titles: new Map(hws.map((h) => [h.id, h.vocab_lists?.title ?? "Liste"])) };
     },

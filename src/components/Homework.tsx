@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { DAILY_GOAL, nextHomeworkMode, computeStreak, dueCountdown, homeworkCsv, homeworkStatus, HW_MODES, HW_RATES, type HwMode, type HwRequirements } from "@/lib/vocab";
+import { DAILY_GOAL, nextHomeworkMode, computeStreak, dueCountdown, homeworkCsv, homeworkStatus, homeworkTargets, HW_MODES, HW_RATES, type HwMode, type HwRequirements } from "@/lib/vocab";
 import { formatDuration } from "@/lib/study-time";
 import { computeBadges } from "@/lib/badges";
 import { isMasteredList, longestRun, type WardrobeStats } from "@/lib/wardrobe";
@@ -22,10 +22,10 @@ const toLocalInput = (d: string) => { const x = new Date(d); return new Date(x.g
 
 type Hw = {
   id: string; list_id: string; due_at: string; instructions: string; created_at: string;
-  word_ids: string[] | null; requirements: HwRequirements | null; coverage_rule?: boolean; archived_at?: string | null;
+  word_ids: string[] | null; requirements: HwRequirements | null; coverage_rule?: boolean; archived_at?: string | null; student_ids?: string[] | null;
   vocab_lists: { title: string; words: { id: string }[] } | null;
 };
-const HW_SELECT = "id, list_id, due_at, instructions, created_at, word_ids, requirements, coverage_rule, archived_at, vocab_lists(title, words(id))";
+const HW_SELECT = "id, list_id, due_at, instructions, created_at, word_ids, requirements, coverage_rule, archived_at, student_ids, vocab_lists(title, words(id))";
 /** Words of the homework: the selected ones (still in the list), or the whole list. */
 const hwWords = (h: Hw) => {
   const all = h.vocab_lists?.words.map((w) => w.id) ?? [];
@@ -43,6 +43,8 @@ export function TeacherHomework({ classId, students }: { classId: string; studen
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [req, setReq] = useState<HwRequirements>({ choice: 0.7, typing: 0.7 });
   const [dup, setDup] = useState<string | null>(null);
+  // null = the whole class; otherwise only the ticked students get the homework.
+  const [only, setOnly] = useState<Set<string> | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const { data } = useQuery({
     queryKey: ["homeworks", classId],
@@ -84,6 +86,7 @@ export function TeacherHomework({ classId, students }: { classId: string; studen
     e.preventDefault();
     if (!picked.size) { toast.error("Choisis au moins un mot."); return; }
     if (!Object.keys(req).length) { toast.error("Choisis au moins un exercice."); return; }
+    if (only && !only.size) { toast.error("Choisis au moins un élève."); return; }
     const { data: u } = await supabase.auth.getUser();
     // Make sure the class can open the list.
     await supabase.from("list_assignments").upsert({ list_id: listId, class_id: classId }, { onConflict: "list_id,class_id", ignoreDuplicates: true });
@@ -91,10 +94,11 @@ export function TeacherHomework({ classId, students }: { classId: string; studen
       teacher_id: u.user!.id, class_id: classId, list_id: listId, due_at: new Date(due).toISOString(), instructions: text.trim(),
       // Always freeze the chosen words: words added to the list later never join this homework.
       word_ids: [...picked], requirements: req,
+      ...(only ? { student_ids: [...only] } : {}),
     });
     if (error) { toast.error(error.message); return; }
-    toast.success("Devoir donné à la classe");
-    setText(""); setDue(""); setListId(""); setPicked(new Set());
+    toast.success(only ? `Devoir donné à ${only.size} élève${only.size > 1 ? "s" : ""}` : "Devoir donné à la classe");
+    setText(""); setDue(""); setListId(""); setPicked(new Set()); setOnly(null);
     qc.invalidateQueries({ queryKey: ["homeworks", classId] });
     qc.invalidateQueries({ queryKey: ["class", classId] });
   }
@@ -194,6 +198,33 @@ export function TeacherHomework({ classId, students }: { classId: string; studen
           </div>
           <p className="mt-2 text-xs text-muted-foreground">Le devoir est « fait » quand, avant la date limite, l'élève a réussi le pourcentage demandé des mots dans chaque exercice coché.</p>
         </fieldset>
+        <fieldset className="rounded-lg border p-3">
+          <legend className="px-1 text-sm font-semibold">Pour qui ?</legend>
+          <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+            <label className="flex cursor-pointer items-center gap-2">
+              <input type="radio" name="hw-target" checked={!only} onChange={() => setOnly(null)} className="h-4 w-4" />
+              Toute la classe
+            </label>
+            <label className="flex cursor-pointer items-center gap-2">
+              <input type="radio" name="hw-target" checked={!!only} onChange={() => setOnly(new Set())} disabled={!students.length} className="h-4 w-4" />
+              Certains élèves seulement{only ? ` (${only.size} sur ${students.length})` : ""}
+            </label>
+          </div>
+          {only && (
+            <>
+              <div className="mt-2 grid max-h-64 gap-1 overflow-y-auto sm:grid-cols-2">
+                {students.map((s) => (
+                  <label key={s.id} className="flex cursor-pointer items-center gap-2 rounded bg-secondary px-2 py-1 text-sm">
+                    <input type="checkbox" checked={only.has(s.id)} className="h-4 w-4"
+                      onChange={() => setOnly((o) => { const n = new Set(o); if (n.has(s.id)) n.delete(s.id); else n.add(s.id); return n; })} />
+                    <span className="min-w-0 truncate">{s.full_name || "—"}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">Seuls les élèves cochés verront ce devoir, présenté comme un devoir habituel. Les autres ne voient rien.</p>
+            </>
+          )}
+        </fieldset>
         <Button type="submit">Donner en devoir</Button>
       </form>
       {data && data.hw.some((h) => h.archived_at) && (
@@ -203,12 +234,13 @@ export function TeacherHomework({ classId, students }: { classId: string; studen
       )}
       {data?.hw.filter((h) => !!h.archived_at === showArchived).map((h) => {
         const words = hwWords(h);
-        const st = students.map((s) => ({ s, r: homeworkStatus(words, data.rev.filter((x) => x.student_id === s.id), h.created_at, h.due_at, h.requirements, h.id, h.coverage_rule ?? true) }));
+        const targets = homeworkTargets(students, h.student_ids);
+        const st = targets.map((s) => ({ s, r: homeworkStatus(words, data.rev.filter((x) => x.student_id === s.id), h.created_at, h.due_at, h.requirements, h.id, h.coverage_rule ?? true) }));
         const doneN = st.filter((x) => x.r.done).length;
         const late = new Date(h.due_at).getTime() < Date.now();
         const rule = st[0]?.r.parts ?? homeworkStatus(words, [], h.created_at, h.due_at, h.requirements).parts;
         const secs = (id: string) => data.time.get(`${h.id}:${id}`) ?? 0;
-        const timed = students.map((s) => secs(s.id)).filter((x) => x > 0);
+        const timed = targets.map((s) => secs(s.id)).filter((x) => x > 0);
         const avg = timed.length ? timed.reduce((a, b) => a + b, 0) / timed.length : 0;
         return (
           <div key={h.id} className="rounded-lg border p-3">
@@ -217,7 +249,8 @@ export function TeacherHomework({ classId, students }: { classId: string; studen
                 <p className="font-bold">{h.vocab_lists?.title} <span className="text-sm font-normal text-muted-foreground">· {words.length} mot{words.length > 1 ? "s" : ""}</span></p>
                 <p className="text-sm text-muted-foreground">Pour {fmt(h.due_at)}{late ? " · terminé" : ""}{h.instructions ? ` · ${h.instructions}` : ""}</p>
                 <p className="text-xs text-muted-foreground">{rule.map((p) => `${p.label} ${Math.round(p.rate * 100)} %`).join(" · ")}</p>
-                <p className="text-sm font-semibold">{doneN}/{students.length} élèves ont fait le devoir{avg ? ` · Temps moyen : ${formatDuration(avg)}` : ""}</p>
+                {h.student_ids && <p className="text-sm font-semibold">👤 Devoir individuel : {targets.map((s) => s.full_name || "—").join(", ") || "aucun élève de la classe actuelle"}</p>}
+                <p className="text-sm font-semibold">{doneN}/{targets.length} élève{targets.length > 1 ? "s ont" : " a"} fait le devoir{avg ? ` · Temps moyen : ${formatDuration(avg)}` : ""}</p>
               </div>
               <div className="flex flex-wrap gap-1">
                 <Button size="sm" variant="outline" onClick={() => exportCsv(h.vocab_lists?.title ?? "devoir", h.due_at, st.map((x) => ({ ...x, seconds: secs(x.s.id) })))}>⬇️ Excel / CSV</Button>
@@ -236,6 +269,7 @@ export function TeacherHomework({ classId, students }: { classId: string; studen
                   <label>Date limite
                     <Input name="due" type="datetime-local" required defaultValue={toLocalInput(h.due_at)} className="mt-1 h-9" />
                   </label>
+                  {h.student_ids && <p className="w-full text-xs text-muted-foreground">La copie sera donnée à toute la classe choisie.</p>}
                   <p className="w-full text-xs text-muted-foreground">Seuils copiés à l'identique : {homeworkStatus(hwWords(h), [], h.created_at, h.due_at, h.requirements).parts.map((p) => `${p.label} ${Math.round(p.rate * 100)} %`).join(" · ")}</p>
                   <Button size="sm" type="submit">Dupliquer</Button>
                   {data.classes.length < 2 && <p className="w-full text-xs text-muted-foreground">Tu n'as pas d'autre classe pour l'instant.</p>}
