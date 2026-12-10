@@ -41,4 +41,10 @@ describe("badges", () => {
   it("Polyglotte: 10 mots justes au premier essai", () => {
     expect(get(Array.from({ length: 10 }, (_, i) => r(i, { mode: "speaking" })), "polyglot").level).toBe(1);
   });
+  it("self-assessed flashcards never earn Zéro faute or Tenace", () => {
+    const cards = Array.from({ length: 20 }, (_, i) => r(i, { mode: "flashcard" }));
+    expect(get(cards, "perfect").level).toBe(0);
+    expect(get([r(0, { word_id: "a", correct: false }), r(1, { word_id: "a", mode: "flashcard" })], "tenace").level).toBe(0);
+    expect(get(cards, "century").value).toBe(20);
+  });
 });

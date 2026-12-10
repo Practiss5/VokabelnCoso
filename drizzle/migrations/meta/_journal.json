@@ -365,6 +365,13 @@
       "when": 1796921602810,
       "tag": "0051_homework_individual_students",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796923186827,
+      "tag": "0052_exclude_self_assessed_cards_from_rewards",
+      "breakpoints": true
     }
   ]
 }

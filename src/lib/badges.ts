@@ -53,10 +53,13 @@ export function computeBadges(input: BadgeInput): Badge[] {
   const g = (r: BadgeReview) => input.germanById.get(r.word_id) ?? "";
   const streak = computeStreak(rv.map((r) => r.created_at), input.now ?? new Date()).days;
 
+  // Flashcards are self-assessed: they count as practice, never as proof of a right answer.
+  const proven = rv.filter((r) => r.mode !== "flashcard");
+
   // Tenace: a word missed, then got right on the next try.
   let tenace = 0;
   const lastByWord = new Map<string, boolean>();
-  for (const r of rv) { if (r.correct && lastByWord.get(r.word_id) === false) tenace++; lastByWord.set(r.word_id, r.correct); }
+  for (const r of proven) { if (r.correct && lastByWord.get(r.word_id) === false) tenace++; lastByWord.set(r.word_id, r.correct); }
 
   const genres = bestRun(rv, (r) => (WRITTEN.has(r.mode) || r.mode === "speaking" || r.mode === "context") && isNoun(g(r)), (r) => r.error_type !== "article" && r.correct);
   const umlaut = rv.filter((r) => WRITTEN.has(r.mode) && r.correct && hasUmlaut(g(r))).length;
@@ -75,7 +78,7 @@ export function computeBadges(input: BadgeInput): Badge[] {
     if (w.every((r) => r.correct) && new Date(w[9]!.created_at).getTime() - new Date(w[0]!.created_at).getTime() <= 25000) { sprint = 1; break; }
   }
 
-  const ss = sessions(rv);
+  const ss = sessions(proven);
   const perfect = ss.filter((s) => s.length >= 20 && s.every((r) => r.correct)).length;
   const writing = ss.map((s) => s.filter((r) => WRITTEN.has(r.mode))).filter((s) => s.length >= 10 && s.length === ss.find((x) => x.includes(s[0]!))!.length && s.every((r) => r.correct)).length;
   // Tetris scores are client-asserted, so only the server-derived match run can grant this badge.
