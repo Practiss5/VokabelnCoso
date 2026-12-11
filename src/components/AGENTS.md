@@ -1,0 +1,1 @@
+- StudentCodes keeps label drafts until explicit save, confirms updated rows, retains failed drafts, and refreshes the class query; use stable row order and focus only after inputs are enabled. Why: teachers must know which names were saved without changing student accounts.

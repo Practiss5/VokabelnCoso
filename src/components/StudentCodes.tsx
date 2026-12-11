@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { resetStudentPin } from "@/lib/student-codes.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Save } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
 /**
@@ -18,6 +19,16 @@ export function StudentCodes({ classId }: { classId: string }) {
   const qc = useQueryClient();
   const [count, setCount] = useState(25);
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [savedMessage, setSavedMessage] = useState("");
+  const [focusId, setFocusId] = useState<string | null>(null);
+  useEffect(() => {
+    if (saving || !focusId) return;
+    document.getElementById(`student-label-${focusId}`)?.focus();
+    setFocusId(null);
+  }, [saving, focusId]);
   const [newPin, setNewPin] = useState<{ code: string; label: string; resetCode: string } | null>(null);
   const resetPin = useServerFn(resetStudentPin);
 
@@ -28,7 +39,8 @@ export function StudentCodes({ classId }: { classId: string }) {
         .from("student_codes")
         .select("id, code, label, student_id, revoked, created_at")
         .eq("class_id", classId)
-        .order("created_at", { ascending: true });
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true });
       if (error) throw error;
       return data;
     },
@@ -48,9 +60,42 @@ export function StudentCodes({ classId }: { classId: string }) {
     }
   }
 
-  async function setLabel(id: string, label: string) {
-    const { error } = await supabase.from("student_codes").update({ label: label.slice(0, 60) }).eq("id", id);
-    if (error) toast.error(error.message);
+  const changed = (codes ?? []).filter((c) => drafts[c.id] !== undefined && drafts[c.id] !== c.label);
+
+  async function saveLabels() {
+    if (saving || !changed.length) return false;
+    setSaving(true);
+    setSavedMessage("");
+    const results = await Promise.all(changed.map(async (c) => {
+      const label = drafts[c.id];
+      if (label === undefined) return { id: c.id, ok: false };
+      try {
+        const { data, error } = await supabase.from("student_codes")
+          .update({ label }).eq("id", c.id).eq("class_id", classId).select("id").single();
+        return { id: c.id, ok: !error && data?.id === c.id };
+      } catch {
+        return { id: c.id, ok: false };
+      }
+    }));
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["student-codes", classId] }),
+      qc.invalidateQueries({ queryKey: ["class", classId] }),
+    ]);
+    setDrafts((current) => {
+      const next = { ...current };
+      for (const result of results) if (result.ok) delete next[result.id];
+      return next;
+    });
+    const failures = results.filter((r) => !r.ok).length;
+    if (failures) {
+      toast.error(`${failures} nom(s) non enregistré(s). Réessaie : les modifications sont conservées.`);
+    } else {
+      const message = `${results.length} nom${results.length > 1 ? "s" : ""} enregistré${results.length > 1 ? "s" : ""}.`;
+      setSavedMessage(message);
+      toast.success(message);
+    }
+    setSaving(false);
+    return failures === 0;
   }
 
   async function toggleRevoke(id: string, revoked: boolean) {
@@ -92,7 +137,11 @@ export function StudentCodes({ classId }: { classId: string }) {
   const active = list.filter((c) => !c.revoked);
 
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={(next) => {
+      if (!next && (saving || (changed.length > 0 && !confirm("Des noms ne sont pas enregistrés. Fermer sans enregistrer ?")))) return;
+      if (!next) { setDrafts({}); setSavedMessage(""); }
+      setOpen(next);
+    }}>
       <DialogTrigger asChild>
         <Button variant="outline">🔑 Codes élèves</Button>
       </DialogTrigger>
@@ -118,7 +167,12 @@ export function StudentCodes({ classId }: { classId: string }) {
           </label>
           <Button onClick={generate} disabled={busy}>{busy ? "…" : "➕ Générer des codes"}</Button>
           {active.length > 0 && (
-            <Button variant="outline" onClick={copyAll}>📋 Copier la liste</Button>
+            <Button variant="outline" onClick={copyAll} disabled={changed.length > 0 || saving}>📋 Copier la liste</Button>
+          )}
+          {list.length > 0 && (
+            <Button onClick={() => void saveLabels()} disabled={!changed.length || saving}>
+              <Save className="size-4" />{saving ? "Enregistrement…" : "Enregistrer les noms"}
+            </Button>
           )}
         </div>
       </div>
@@ -146,16 +200,34 @@ export function StudentCodes({ classId }: { classId: string }) {
               </tr>
             </thead>
             <tbody className="divide-y">
-              {list.map((c) => (
+              {list.map((c, index) => (
                 <tr key={c.id} className={c.revoked ? "opacity-50" : ""}>
                   <td className="p-2 font-mono text-base font-bold tracking-widest">{c.code}</td>
                   <td className="p-2">
                     <Input
-                      defaultValue={c.label}
+                      id={`student-label-${c.id}`}
+                      aria-label={`Nom de l’élève ${index + 1}`}
+                      aria-describedby={drafts[c.id] !== undefined && drafts[c.id] !== c.label ? `student-label-status-${c.id}` : undefined}
+                      value={drafts[c.id] ?? c.label}
+                      maxLength={60}
+                      disabled={saving}
                       placeholder="ex. Lucas"
-                      onBlur={(e) => { if (e.target.value !== c.label) setLabel(c.id, e.target.value); }}
-                      className="h-8 w-40"
+                      onChange={(e) => {
+                        setDrafts((current) => ({ ...current, [c.id]: e.target.value }));
+                        setSavedMessage("");
+                      }}
+                      onKeyDown={async (e) => {
+                        if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                        e.preventDefault();
+                        if (changed.length && !await saveLabels()) return;
+                        const next = list[index + 1];
+                        if (next) setFocusId(next.id);
+                      }}
+                      className={`h-8 w-40 ${drafts[c.id] !== undefined && drafts[c.id] !== c.label ? "border-primary ring-1 ring-primary" : ""}`}
                     />
+                    {drafts[c.id] !== undefined && drafts[c.id] !== c.label && (
+                      <span id={`student-label-status-${c.id}`} className="mt-1 block text-xs text-primary">Modifié · non enregistré</span>
+                    )}
                   </td>
                   <td className="p-2">
                     {c.revoked ? "🚫 Révoqué" : c.student_id ? "✅ Activé" : "⏳ En attente"}
@@ -182,6 +254,16 @@ export function StudentCodes({ classId }: { classId: string }) {
         <p className="mt-4 rounded-lg bg-secondary p-3 text-sm">
           Aucun code pour l'instant. Génère un code par élève, imprime ou copie la liste, puis distribue un code à chacun.
         </p>
+      )}
+      {list.length > 0 && (
+        <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 border-t bg-background pt-3">
+          <p role="status" className="text-sm text-muted-foreground">
+            {saving ? "Enregistrement en cours…" : changed.length ? `${changed.length} nom(s) à enregistrer` : savedMessage}
+          </p>
+          <Button onClick={() => void saveLabels()} disabled={!changed.length || saving}>
+            <Save className="size-4" />{saving ? "Enregistrement…" : "Enregistrer les noms"}
+          </Button>
+        </div>
       )}
       </DialogContent>
     </Dialog>
