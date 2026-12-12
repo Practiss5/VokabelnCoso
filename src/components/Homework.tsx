@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { myDuelsQuery, pendingDuels } from "@/lib/duels";
 import { HomeworkDirectionProgress } from "@/components/HomeworkDirectionProgress";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const fmt = (d: string) => new Date(d).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 /** Copy of a homework for another class: same list, words, instructions and thresholds, untouched. */
@@ -79,13 +80,13 @@ export function TeacherHomework({ classId, students }: { classId: string; studen
     setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   }
   function toggleMode(m: HwMode) {
-    setReq((r) => { const n = { ...r }; if (n[m] != null) { delete n[m]; if (m === "choice") delete n.choice_dir; } else n[m] = 0.7; return n; });
+    setReq((r) => { const n = { ...r }; if (n[m] != null) { delete n[m]; if (m === "choice") delete n.choice_dir; if (m === "typing") delete n.require_plural; } else n[m] = 0.7; return n; });
   }
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
     if (!picked.size) { toast.error("Choisis au moins un mot."); return; }
-    if (!Object.keys(req).length) { toast.error("Choisis au moins un exercice."); return; }
+    if (!HW_MODES.some((m) => req[m.id] != null)) { toast.error("Choisis au moins un exercice."); return; }
     if (only && !only.size) { toast.error("Choisis au moins un élève."); return; }
     const { data: u } = await supabase.auth.getUser();
     // Make sure the class can open the list.
@@ -180,7 +181,7 @@ export function TeacherHomework({ classId, students }: { classId: string; studen
             {HW_MODES.map((m) => {
               const on = req[m.id] != null;
               return (
-                <div key={m.id} className="flex items-center justify-between gap-2 rounded bg-secondary px-2 py-1.5">
+                <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded bg-secondary px-2 py-1.5">
                   <label className="flex cursor-pointer items-center gap-2 text-sm">
                     <input type="checkbox" checked={on} onChange={() => toggleMode(m.id)} className="h-4 w-4" />
                     {m.label}
@@ -192,6 +193,11 @@ export function TeacherHomework({ classId, students }: { classId: string; studen
                     {HW_RATES.map((v) => <option key={v} value={v}>{Math.round(v * 100)} %</option>)}
                   </select>
                   </div>
+                  {m.id === "typing" && <label className="flex w-full cursor-pointer items-center gap-2 border-t border-border pt-2 text-sm">
+                    <Checkbox checked={on && req.require_plural === true} disabled={!on}
+                      onCheckedChange={(checked) => setReq((r) => ({ ...r, require_plural: checked === true }))} />
+                    Exiger le pluriel des noms
+                  </label>}
                 </div>
               );
             })}

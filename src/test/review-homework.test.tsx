@@ -12,6 +12,22 @@ vi.mock("@tanstack/react-router", () => ({ Link: ({ children }: { children: Reac
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("mixed homework session retries", () => {
+  it("sends both noun fields and matches the server verdict for an opted-in homework", async () => {
+    const word = { id: "11111111-1111-4111-8111-111111111111", german: "das Haus, ”-er", french: "la maison" };
+    const homeworkId = "22222222-2222-4222-8222-222222222222";
+    render(<QueryClientProvider client={new QueryClient()}><ReviewSession title="Pluriel" pool={[word]}
+      items={[{ word, mode: "typing" }]} requirePlural homeworkId={homeworkId} onQuit={() => {}} /></QueryClientProvider>);
+    fireEvent.change(screen.getByRole("textbox", { name: "Singulier" }), { target: { value: "das Haus" } });
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Singulier" }), { key: "Enter" });
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Pluriel" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Pluriel" }), { target: { value: "¨-er" } });
+    fireEvent.click(screen.getByRole("button", { name: "Valider" }));
+    await waitFor(() => expect(mocks.send).toHaveBeenCalledTimes(1));
+    const input = answerSchema.parse(mocks.send.mock.calls[0]?.[0]);
+    expect(input._noun_forms).toEqual(["das Haus", "¨-er"]);
+    expect(input._homework).toBe(homeworkId);
+    expect(validateAnswer(word, input, true).correct).toBe(true);
+  });
   it("saves words outside the selected homework without assigning them to it", async () => {
     const word = { id: "outside", german: "das Haus", french: "la maison" };
     render(<QueryClientProvider client={new QueryClient()}><ReviewSession title="Test" pool={[word]}

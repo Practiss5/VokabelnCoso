@@ -47,7 +47,7 @@ function Daily() {
     return orderQueue(usable, progress, new Date(), DAILY_GOAL).queue.map((word) => ({ word, mode }));
   }, [data, mode]);
   if (!me?.classId) return <p>Rejoignez d'abord une classe. <Link to="/eleve" className="underline">Accueil</Link></p>;
-  if (!data || !frozen) return <p>Préparation de votre séance…</p>;
+  if (!data || !frozen || active.loading) return <p>Préparation de votre séance…</p>;
   if (!frozen.length)
     return (
       <div className="word-card mx-auto max-w-md p-8 text-center">
@@ -56,5 +56,5 @@ function Daily() {
         <Button asChild className="mt-6"><Link to="/eleve">Accueil</Link></Button>
       </div>
     );
-  return <ReviewSession key={`${listId ?? "none"}:${mode ?? "daily"}`} title={`${selectedList?.title ?? "Séance du jour"}${mode ? ` · ${MODE_LABELS[mode] ?? "Entraînement"}` : ""}`} items={frozen} pool={data.words} {...(active.id ? { homeworkId: active.id, homeworkWords: active.wordIds } : {})} onQuit={() => navigate({ to: "/eleve" })} />;
+  return <ReviewSession key={`${listId ?? "none"}:${mode ?? "daily"}`} title={`${selectedList?.title ?? "Séance du jour"}${mode ? ` · ${MODE_LABELS[mode] ?? "Entraînement"}` : ""}`} items={frozen} pool={data.words} requirePlural={active.requirePlural} {...(active.id ? { homeworkId: active.id, homeworkWords: active.wordIds } : {})} onQuit={() => navigate({ to: "/eleve" })} />;
 }

@@ -1,5 +1,6 @@
 import { checkVerbForms, cleanSpoken, diagnoseAnswer, isSpokenCorrect, isWrittenCorrect, parseCloze, verbForms, type Word } from "@/lib/vocab";
 import { z } from "zod";
+import { checkNounForms, nounPluralForms } from "@/lib/noun-plural";
 
 export const answerSchema = z.object({
   _word: z.uuid(),
@@ -9,10 +10,12 @@ export const answerSchema = z.object({
   _alternatives: z.array(z.string().max(500)).max(10).optional(),
   _error: z.string().max(30).optional(),
   _homework: z.uuid().optional(),
+  _noun_forms: z.tuple([z.string().max(500), z.string().max(500)]).optional(),
 });
 
-export function validateAnswer(word: Word, input: z.infer<typeof answerSchema>) {
-  const given = input._given ?? "";
+export function validateAnswer(word: Word, input: z.infer<typeof answerSchema>, requirePlural = false) {
+  const noun = requirePlural && input._mode === "typing" ? nounPluralForms(word.german) : null;
+  const given = noun && input._noun_forms ? input._noun_forms.map((v) => v.trim()).join(", ") : input._given ?? "";
   let correct: boolean;
   if (input._mode === "flashcard") {
     // Flashcards are explicitly self-assessed. Changing this exercise requires approval.
@@ -26,6 +29,8 @@ export function validateAnswer(word: Word, input: z.infer<typeof answerSchema>) 
     correct = isWrittenCorrect(given, cloze.answer);
   } else if (input._mode === "speaking") {
     correct = isSpokenCorrect(input._alternatives ?? [given], word.german);
+  } else if (noun) {
+    correct = checkNounForms(input._noun_forms ?? ["", ""], noun).every(Boolean);
   } else {
     const forms = verbForms(word.german);
     // Dictation shares the typing skill, but submits the full spoken text in one box.

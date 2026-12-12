@@ -372,6 +372,13 @@
       "when": 1796923186827,
       "tag": "0052_exclude_self_assessed_cards_from_rewards",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1797062284342,
+      "tag": "0053_homework_plural_writing_qualification",
+      "breakpoints": true
     }
   ]
 }

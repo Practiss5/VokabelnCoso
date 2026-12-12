@@ -8,6 +8,13 @@ const down = () => vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
 beforeEach(() => localStorage.clear());
 
 describe("offline answer queue", () => {
+  it("replays both plural fields unchanged after a network failure", async () => {
+    const plural = { ...a, _mode: "typing", _noun_forms: ["das Haus", "¨-er"] as [string, string] };
+    expect(await sendAnswer(plural, down(), "A")).toBe("queued");
+    const ok = vi.fn().mockResolvedValue({ error: null });
+    expect(await flushAnswers(ok, "A")).toBe(1);
+    expect(ok).toHaveBeenCalledWith(plural);
+  });
   it("keeps an answer locally when the Wi-Fi drops", async () => {
     expect(await sendAnswer(a, down(), "A")).toBe("queued");
     expect(pendingCount("A")).toBe(1);

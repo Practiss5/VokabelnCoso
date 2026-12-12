@@ -14,6 +14,7 @@ import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { HomeworkDirectionProgress } from "@/components/HomeworkDirectionProgress";
 import { useHomeworkTimer, useActiveHomework, useStudyTimer } from "@/lib/study-time";
+import { requiresPlural } from "@/lib/noun-plural";
 
 type Mode = "flashcard" | "choice" | "speaking" | "typing" | "context" | "dictation" | "listen" | "choice_de_fr" | "choice_fr_de" | "listen_de_fr" | "listen_fr_de";
 const SKILL_OF_MODE = { flashcard: "recognition", choice: "translation", listen: "translation", speaking: "speaking", typing: "writing", context: "context", dictation: "writing" } as const;
@@ -127,7 +128,7 @@ function Review() {
   useEffect(() => { if (tetrisSearch) setTetris(true); }, [tetrisSearch]);
   useEffect(() => { if (jeu) void startMatch(); }, [jeu]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (devoir && !hw) return <p role="status">Chargement des mots du devoir…</p>;
+  if ((devoir && !hw) || active.loading) return <p role="status">Chargement des mots du devoir…</p>;
 
   if (tetris) return <WortTetris listId={listId} onQuit={() => setTetris(false)} />;
   if (matchWords) return <MatchGame listId={listId} words={matchWords} onQuit={() => setMatchWords(null)} />;
@@ -163,6 +164,7 @@ function Review() {
   return (
     <ReviewSession key={sessionNumber} title={title} {...(hw && devoir && mode ? { stepLabel: `Devoir · étape ${hw.modes.indexOf(mode) + 1}/${hw.modes.length} : ${ALL_MODES.find((m) => m.id === mode)?.title ?? ""}` } : {})} {...(hw && devoir ? { homeworkId: devoir } : active.id ? { homeworkId: active.id, homeworkWords: active.wordIds } : {})} pool={session.pool} onQuit={() => setMode(null)}
       items={session.items}
+      requirePlural={hw ? requiresPlural(hw.req) : active.requirePlural}
       notice={session.caughtUp ? "Tout est à jour ! Entraînement libre sur les mots les plus proches de leur révision." : undefined}
       endActions={hw && devoir && me ? <HomeworkEndActions studentId={me.id} homeworkId={devoir} sessionNumber={sessionNumber} hw={hw}
         words={session.pool.filter((w) => !hw.word_ids?.length || hw.word_ids.includes(w.id))}

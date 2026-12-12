@@ -411,7 +411,7 @@ export const QCM_DIRECTIONS: { id: QcmDirection; label: string }[] = [
   { id: "fr_de", label: "Français → Allemand" },
   { id: "de_fr", label: "Allemand → Français" },
 ];
-export type HwRequirements = Partial<Record<HwMode, number>> & { choice_dir?: QcmDirection };
+export type HwRequirements = Partial<Record<HwMode, number>> & { choice_dir?: QcmDirection; require_plural?: boolean };
 /** QCM direction saved in a homework; anything unknown (older homework) is mixed. */
 export const qcmDirectionOf = (req: unknown): QcmDirection => {
   const d = (req as { choice_dir?: unknown } | null)?.choice_dir;
@@ -446,11 +446,13 @@ function homeworkWordState(id: string, kinds: Set<string>, reviews: HomeworkRevi
  * Answers that count for one homework: those tagged with it (even after the deadline), plus untagged
  * answers given between assignment and deadline. Answers tagged with another homework never count.
  */
-function homeworkReviews(reviews: HomeworkReview[], createdAt: string, dueAt: string, hwId?: string) {
+function homeworkReviews(reviews: HomeworkReview[], createdAt: string, dueAt: string, hwId?: string, req?: unknown) {
   const start = new Date(createdAt).getTime(), end = new Date(dueAt).getTime();
   return reviews.filter((r) => {
     if (typeof r.correct !== "boolean") return false;
     if (r.homework_id) return r.homework_id === hwId;
+    // Plural-enabled homework needs its own server-verified writing answers.
+    if (r.mode === "typing" && req && typeof req === "object" && "require_plural" in req && req.require_plural === true) return false;
     const t = new Date(r.created_at).getTime();
     return t >= start && t <= end;
   });
@@ -458,7 +460,7 @@ function homeworkReviews(reviews: HomeworkReview[], createdAt: string, dueAt: st
 
 /** Continue with unseen/once-missed words first, then incorrect words needed for the threshold. */
 export function buildHomeworkPractice(words: Word[], reviews: HomeworkReview[], m: string, req: unknown, createdAt: string, dueAt: string, hwId?: string, coverage = true) {
-  const valid = homeworkReviews(reviews, createdAt, dueAt, hwId);
+  const valid = homeworkReviews(reviews, createdAt, dueAt, hwId, req);
   const session = hwSession(m, req);
   const needs = hwModeNeeds(m as HwMode, req);
   const candidates = session.dirs.flatMap((dir, i) => {
@@ -496,7 +498,7 @@ export function homeworkStatus(
   coverage = true, // false = older homework: success thresholds only (rule before 1x/2x coverage)
 ) {
   const ids = new Set(wordIds);
-  const valid = homeworkReviews(reviews, createdAt, dueAt, hwId);
+  const valid = homeworkReviews(reviews, createdAt, dueAt, hwId, requirements);
   // Each checked mode keeps its own threshold and counts only its own correct answers.
   const custom = HW_MODES.flatMap((m) => {
     const pct = requirements ? hwPercent(requirements[m.id]) : null;

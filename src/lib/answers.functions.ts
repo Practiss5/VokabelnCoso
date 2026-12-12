@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { answerSchema, validateAnswer } from "@/lib/answer-validation";
+import { requiresPlural } from "@/lib/noun-plural";
 
 export const submitAnswer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -14,7 +15,15 @@ export const submitAnswer = createServerFn({ method: "POST" })
     if (!allowed) return { error: { message: "Accès refusé." } };
     // The service-only RPC validates the homework and writes its tag atomically.
     // Words outside its selection still count for personal progress, without a tag.
-    const result = validateAnswer(word, data);
+    let plural = false;
+    if (data._homework && data._mode === "typing") {
+      const { data: hw, error: hwError } = await context.supabase.from("homeworks")
+        .select("list_id, word_ids, requirements, archived_at").eq("id", data._homework).maybeSingle();
+      if (hwError) return { error: { message: "Impossible de vérifier le devoir. Réessaie." } };
+      plural = !!hw && hw.list_id === word.list_id && !hw.archived_at
+        && (!hw.word_ids?.length || hw.word_ids.includes(word.id)) && requiresPlural(hw.requirements);
+    }
+    const result = validateAnswer(word, data, plural);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error: saveError } = await supabaseAdmin.rpc("record_verified_answer", {
       _student: context.userId, _word: word.id, _mode: data._mode,

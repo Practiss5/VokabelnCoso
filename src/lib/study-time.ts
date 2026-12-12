@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { requiresPlural } from "@/lib/noun-plural";
 
 /** Seconds without any key/click/touch after which the timer pauses. */
 export const IDLE_LIMIT_S = 60;
@@ -47,13 +48,13 @@ export function useActiveHomeworkId(listId: string, explicit: string | undefined
 
 /** Same, with the homework's frozen words (null = whole list) so free practice can tag its answers. */
 export function useActiveHomework(listId: string, explicit: string | undefined) {
-  const [hw, setHw] = useState<{ id: string | undefined; wordIds: string[] | null }>({ id: explicit, wordIds: null });
+  const [hw, setHw] = useState<{ id: string | undefined; wordIds: string[] | null; requirePlural: boolean; loading: boolean }>({ id: explicit, wordIds: null, requirePlural: false, loading: true });
   useEffect(() => {
-    if (explicit) { setHw({ id: explicit, wordIds: null }); return; }
     let off = false;
-    void supabase.from("homeworks").select("id, word_ids").eq("list_id", listId).is("archived_at", null)
-      .gt("due_at", new Date().toISOString()).order("due_at", { ascending: true }).limit(1)
-      .then(({ data }) => { if (!off) setHw({ id: data?.[0]?.id ?? undefined, wordIds: data?.[0]?.word_ids ?? null }); });
+    setHw({ id: explicit, wordIds: null, requirePlural: false, loading: true });
+    const query = supabase.from("homeworks").select("id, word_ids, requirements").eq("list_id", listId).is("archived_at", null);
+    const selected = explicit ? query.eq("id", explicit) : query.gt("due_at", new Date().toISOString()).order("due_at", { ascending: true });
+    void selected.limit(1).then(({ data }) => { if (!off) setHw({ id: data?.[0]?.id ?? undefined, wordIds: data?.[0]?.word_ids ?? null, requirePlural: requiresPlural(data?.[0]?.requirements), loading: false }); });
     return () => { off = true; };
   }, [listId, explicit]);
   return hw;

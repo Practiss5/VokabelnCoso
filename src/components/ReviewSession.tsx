@@ -1,5 +1,5 @@
 import { notifyAnswer } from "@/lib/study-time";
-import { sendAnswer, startAnswerSync } from "@/lib/answer-queue";
+import { sendAnswer, startAnswerSync, type AnswerArgs } from "@/lib/answer-queue";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { GermanAudio } from "@/components/GermanAudio";
 import { reviewSpeech } from "@/lib/speech";
 import { canRecognize, listenGerman } from "@/lib/recognition";
+import { nounPluralForms, checkNounForms } from "@/lib/noun-plural";
 
 export type SessionItem = { word: Word; mode: DailyMode; reason?: DailyItem["reason"]; dir?: "fr_de" | "de_fr" | undefined };
 const VERB_LABELS = ["Infinitif", "er / sie / es …", "Parfait (hat / ist …)"];
@@ -45,8 +46,8 @@ function WrittenDiff({ typed, expected }: { typed: string; expected: string }) {
   );
 }
 
-export function ReviewSession({ items, pool, title, notice, onQuit, endActions, qcmDirection = "mixed", homeworkId, homeworkWords, stepLabel }: {
-  homeworkId?: string; stepLabel?: string; homeworkWords?: string[] | null;
+export function ReviewSession({ items, pool, title, notice, onQuit, endActions, qcmDirection = "mixed", homeworkId, homeworkWords, stepLabel, requirePlural = false }: {
+  homeworkId?: string; stepLabel?: string; homeworkWords?: string[] | null; requirePlural?: boolean;
   items: SessionItem[]; pool: Word[]; title: string; notice?: ReactNode; onQuit: () => void; endActions?: ReactNode; qcmDirection?: QcmDirection;
 }) {
   const qc = useQueryClient();
@@ -74,6 +75,7 @@ export function ReviewSession({ items, pool, title, notice, onQuit, endActions, 
   const mode = item?.mode;
   const cloze = mode === "context" && word ? parseCloze(word.example_de) : null;
   const verb = mode === "typing" && word ? verbForms(word.german) : null;
+  const noun = mode === "typing" && word && requirePlural && homeworkId && (!homeworkWords || homeworkWords.includes(word.id)) ? nounPluralForms(word.german) : null;
   const [forms, setForms] = useState(["", "", ""]);
   const [formsOk, setFormsOk] = useState<boolean[] | null>(null);
   const [focusIdx, setFocusIdx] = useState(0);
@@ -100,7 +102,8 @@ export function ReviewSession({ items, pool, title, notice, onQuit, endActions, 
       setQueue((q) => [...q, item]);
       setRequeued(true);
     }
-    const args: { _word: string; _mode: string; _correct: boolean; _given?: string; _error?: string; _alternatives?: string[]; _homework?: string } = { _word: word.id, _mode: mode === "dictation" ? "typing" : isQcm ? `${mode}_${reverse ? "fr_de" : "de_fr"}` : mode, _correct: correct };
+    const args: AnswerArgs = { _word: word.id, _mode: mode === "dictation" ? "typing" : isQcm ? `${mode}_${reverse ? "fr_de" : "de_fr"}` : mode, _correct: correct };
+    if (noun) args._noun_forms = [forms[0] ?? "", forms[1] ?? ""];
     if (alternatives) args._alternatives = alternatives;
     if (homeworkId && (!homeworkWords || homeworkWords.includes(word.id))) args._homework = homeworkId;
     if (given) args._given = given;
@@ -365,7 +368,39 @@ export function ReviewSession({ items, pool, title, notice, onQuit, endActions, 
           {answered !== null && <Button type="submit" size="lg" className="w-full">Suivant</Button>}
         </form>
       )}
-      {((mode === "typing" && !verb) || mode === "dictation") && (
+      {noun && (
+        <form onSubmit={(e) => {
+          e.preventDefault();
+          if (answered !== null) return next();
+          const ok = checkNounForms(forms, noun);
+          setFormsOk(ok);
+          void answer(ok.every(Boolean), forms.slice(0, 2).map((f) => f.trim()).join(", "));
+        }} className="space-y-2">
+          {["Singulier", "Pluriel"].map((label, i) => (
+            <label key={label} className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-2">
+              <span className="text-sm font-semibold">{label}{formsOk && answered !== null ? (formsOk[i] ? " ✓" : " ✗") : ""}</span>
+              <Input ref={(el) => { formRefs.current[i] = el; }} autoFocus={i === 0} required
+                placeholder={label} aria-label={label} aria-invalid={answered !== null && formsOk?.[i] === false}
+                autoCapitalize="off" autoCorrect="off" spellCheck={false} disabled={answered !== null}
+                value={forms[i] ?? ""} onFocus={() => setFocusIdx(i)}
+                onChange={(e) => { const value = e.target.value; setForms((f) => f.map((v, j) => j === i ? value : v)); }}
+                onKeyDown={(e) => { if (e.key === "Enter" && i === 0 && answered === null) { e.preventDefault(); formRefs.current[1]?.focus(); } }}
+                className={`h-11 text-lg ${answered !== null && formsOk?.[i] === false ? "border-destructive" : ""}`} />
+            </label>
+          ))}
+          <div className="flex items-center gap-1">
+            {["ä", "ö", "ü", "ß"].map((ch) => <Button key={ch} type="button" size="sm" variant="secondary" disabled={answered !== null}
+              onClick={() => { setForms((f) => f.map((v, i) => i === focusIdx ? v + ch : v)); formRefs.current[focusIdx]?.focus(); }}>{ch}</Button>)}
+            <Button type="submit" className="ml-1 min-w-0 flex-1">{answered === null ? "Valider" : "Suivant →"}</Button>
+          </div>
+          {answered === false && <div role="status" className="rounded-lg border border-destructive/40 bg-destructive/5 p-2 text-sm">
+            <p>Singulier : <b>{noun.singular}</b> · Pluriel : <b>{noun.plural ?? noun.suffix}</b> ({noun.suffix})</p>
+            {formsOk?.[0] === false && <p>Singulier : <WrittenDiff typed={forms[0] ?? ""} expected={noun.singular} /></p>}
+            {formsOk?.[1] === false && <p>Pluriel : <WrittenDiff typed={forms[1] ?? ""} expected={`${noun.suffix}/${noun.plural ?? noun.suffix}`} /></p>}
+          </div>}
+        </form>
+      )}
+      {((mode === "typing" && !verb && !noun) || mode === "dictation") && (
         <form onSubmit={(e) => { e.preventDefault(); if (answered !== null) return next();
           if (isWrittenCorrect(typed, word.german)) return void answer(true, typed);
           if (!secondTry && isNearMiss(typed, word.german)) { setSecondTry(true); return; }
