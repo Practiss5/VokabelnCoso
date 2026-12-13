@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { ExerciseViewport } from "@/components/ExerciseViewport";
 import { Input } from "@/components/ui/input";
 import { GermanAudio } from "@/components/GermanAudio";
+import { GermanWord } from "@/components/GermanWord";
 import { reviewSpeech } from "@/lib/speech";
 import { canRecognize, listenGerman } from "@/lib/recognition";
 import { nounPluralForms, checkNounForms } from "@/lib/noun-plural";
@@ -230,12 +231,12 @@ export function ReviewSession({ items, pool, title, notice, onQuit, endActions, 
           </>
         ) : mode === "dictation" || (mode === "listen" && !reverse) ? (
           answered !== null
-            ? <><p className="mt-2 font-display text-4xl font-bold sm:text-5xl">{word.german}</p><p className="mt-2 text-xl">{word.french}</p></>
+            ? <><p className="mt-2 font-display text-4xl font-bold sm:text-5xl"><GermanWord text={word.german} /></p><p className="mt-2 text-xl">{word.french}</p></>
             : <p className="mt-2 text-sm text-muted-foreground">Le mot est lu à voix haute. Touche le haut-parleur pour le réécouter.</p>
         ) : audioChoices ? (
-          <><p className="mt-2 font-display text-4xl font-bold sm:text-5xl">{word.french}</p>{answered !== null && <p className="mt-2 text-xl">{word.german}</p>}</>
+          <><p className="mt-2 font-display text-4xl font-bold sm:text-5xl">{word.french}</p>{answered !== null && <p className="mt-2 text-xl"><GermanWord text={word.german} /></p>}</>
         ) : (
-          <p className="mt-2 font-display text-4xl font-bold sm:text-5xl">{mode === "typing" || mode === "speaking" || reverse ? word.french : word.german}</p>
+          <p className="mt-2 font-display text-4xl font-bold sm:text-5xl">{mode === "typing" || mode === "speaking" || reverse ? word.french : <GermanWord text={word.german} />}</p>
         )}
         {mode === "flashcard" && answered !== null && <p className="mt-4 text-xl">{word.french}</p>}
         <div className="mt-3 flex justify-center">
@@ -275,7 +276,7 @@ export function ReviewSession({ items, pool, title, notice, onQuit, endActions, 
             return (
               <Button variant="outline" key={c} disabled={answered !== null} onClick={() => { setPicked(c); answer(c === target, c); }}
                 className={`h-auto min-h-12 whitespace-normal px-3 py-2 text-base font-medium ${state}`}>
-                <span aria-hidden="true" className="mr-1 hidden text-xs text-muted-foreground sm:inline">{ci + 1}</span>{c}
+                <span aria-hidden="true" className="mr-1 hidden text-xs text-muted-foreground sm:inline">{ci + 1}</span>{reverse && answered === null ? <GermanWord text={c} /> : c}
               </Button>
             );
           })}
@@ -316,7 +317,7 @@ export function ReviewSession({ items, pool, title, notice, onQuit, endActions, 
           )}
           {answered === false && (
             <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-center">
-              <p>Bonne réponse : <b>{word.german}</b></p>
+              <p>Bonne réponse : <b><GermanWord text={word.german} /></b></p>
               {heard && <p className="text-sm text-muted-foreground">J'ai compris : <WrittenDiff typed={heard} expected={word.german} /></p>}
               {errorType && <p className="mt-1 text-sm font-semibold text-destructive">{ERROR_LABELS[errorType]}</p>}
             </div>
@@ -360,7 +361,7 @@ export function ReviewSession({ items, pool, title, notice, onQuit, endActions, 
           {answered === null && <Button type="submit" size="lg" className="w-full">Valider</Button>}
           {answered === false && (
             <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-center">
-              <p>Bonne réponse : <b>{word.german}</b></p>
+              <p>Bonne réponse : <b><GermanWord text={word.german} /></b></p>
               {formsOk && <p className="text-sm text-muted-foreground">{VERB_LABELS.map((l, i) => `${l} ${formsOk[i] ? "✅" : "❌"}`).join(" · ")}</p>}
               {formsOk && formsOk.map((ok, i) => (!ok && <p key={i} className="text-sm text-muted-foreground">{VERB_LABELS[i]} : <WrittenDiff typed={forms[i]!} expected={verbFormExpected(verb, i)} /></p>))}
             </div>
@@ -394,7 +395,7 @@ export function ReviewSession({ items, pool, title, notice, onQuit, endActions, 
             <Button type="submit" className="ml-1 min-w-0 flex-1">{answered === null ? "Valider" : "Suivant →"}</Button>
           </div>
           {answered === false && <div role="status" className="rounded-lg border border-destructive/40 bg-destructive/5 p-2 text-sm">
-            <p>Singulier : <b>{noun.singular}</b> · Pluriel : <b>{noun.plural ?? noun.suffix}</b> ({noun.suffix})</p>
+            <p>Singulier : <b><GermanWord text={noun.singular} /></b> · Pluriel : <b className="text-gender-plural">{noun.plural ?? noun.suffix}</b> <span className="text-gender-plural">({noun.suffix})</span></p>
             {formsOk?.[0] === false && <p>Singulier : <WrittenDiff typed={forms[0] ?? ""} expected={noun.singular} /></p>}
             {formsOk?.[1] === false && <p>Pluriel : <WrittenDiff typed={forms[1] ?? ""} expected={`${noun.suffix}/${noun.plural ?? noun.suffix}`} /></p>}
           </div>}
@@ -421,7 +422,7 @@ export function ReviewSession({ items, pool, title, notice, onQuit, endActions, 
           )}
           {answered === false && (
             <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-center">
-              <p>Bonne réponse : <b>{word.german}</b></p>
+              <p>Bonne réponse : <b><GermanWord text={word.german} /></b></p>
               <p className="text-sm text-muted-foreground">Vous avez écrit : <WrittenDiff typed={typed} expected={word.german} /></p>
               {errorType && <p className="mt-1 text-sm font-semibold text-destructive">{ERROR_LABELS[errorType]}</p>}
             </div>

@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { GermanWord } from "@/components/GermanWord";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -168,7 +169,7 @@ export function TeacherHomework({ classId, students }: { classId: string; studen
               {listWords.map((w) => (
                 <label key={w.id} className="flex cursor-pointer items-center gap-2 rounded bg-secondary px-2 py-1 text-sm">
                   <input type="checkbox" checked={picked.has(w.id)} onChange={() => toggleWord(w.id)} className="h-4 w-4" />
-                  <span><b>{w.german}</b> — {w.french}</span>
+                  <span><b><GermanWord text={w.german} /></b> — {w.french}</span>
                 </label>
               ))}
             </div>

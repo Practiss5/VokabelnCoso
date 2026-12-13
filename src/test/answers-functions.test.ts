@@ -11,11 +11,13 @@ import { submitAnswer } from "@/lib/answers.functions";
 
 const word = { id: "word", list_id: "list", german: "das Haus", french: "la maison", example_de: null };
 const run = submitAnswer as unknown as (args: { data: object; context: object }) => Promise<unknown>;
-function context() {
+function context(homework: object | null = null) {
   return { userId: "student", supabase: {
     rpc: vi.fn(async () => ({ data: true })),
     from: vi.fn((table: string) => {
-      if (table !== "words") throw new Error("Unexpected homework pre-rejection");
+      // The homework is read only to learn whether it asks for the plural; it never rejects the answer.
+      if (table === "homeworks") return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: homework }) }) }) };
+      if (table !== "words") throw new Error("Unexpected table read");
       return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: word }) }) }) };
     }),
   } };
@@ -33,5 +35,15 @@ describe("homework answer saving", () => {
     await run({ data: { _word: "word", _mode: "typing", _given: "das Haus", _homework: "late-homework" }, context: context() });
     expect(mocks.save.mock.calls[0]?.[1]._homework).toBe("late-homework");
     expect(mocks.from).not.toHaveBeenCalled();
+  });
+  it("requires the plural only when the homework asks for it and selects the word", async () => {
+    const plural = { list_id: "list", word_ids: ["word"], requirements: { typing: 0.6, require_plural: true }, archived_at: null };
+    const pluralWord = { ...word, german: "das Haus, ”-er" };
+    const ctx = context(plural);
+    ctx.supabase.from = vi.fn((table: string) => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: table === "homeworks" ? plural : pluralWord }) }) }) })) as never;
+    await run({ data: { _word: "word", _mode: "typing", _given: "das Haus, -er", _noun_forms: ["das Haus", "xx"], _homework: "hw" }, context: ctx });
+    expect(mocks.save.mock.calls[0]?.[1]._correct).toBe(false);
+    await run({ data: { _word: "word", _mode: "typing", _given: "das Haus, -er", _noun_forms: ["das Haus", "-er"], _homework: "hw" }, context: ctx });
+    expect(mocks.save.mock.calls[1]?.[1]._correct).toBe(true);
   });
 });

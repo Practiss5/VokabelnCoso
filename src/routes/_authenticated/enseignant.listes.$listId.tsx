@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { GermanWord } from "@/components/GermanWord";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -314,7 +315,7 @@ function WordRow({ word, listId, duplicate, allWords, onChange, selected, select
       <Checkbox aria-label={`Sélectionner ${word.german} pour une phrase IA`} checked={selected} disabled={selectionBusy || busy} onCheckedChange={(value) => onSelect(value === true)} />
       <div className="min-w-0 flex-1 basis-64">
         <div className="flex items-center gap-2">
-          <span className="min-w-0 break-words"><b>{word.german}</b> {duplicate && <span title="Ce mot apparaît plusieurs fois dans la liste">⚠️</span>} <span className="text-muted-foreground">— {word.french}</span></span>
+          <span className="min-w-0 break-words"><b><GermanWord text={word.german} /></b> {duplicate && <span title="Ce mot apparaît plusieurs fois dans la liste">⚠️</span>} <span className="text-muted-foreground">— {word.french}</span></span>
           <GermanAudio text={word.german} />
         </div>
         {word.example_de && <div className="mt-1 flex items-center gap-2">

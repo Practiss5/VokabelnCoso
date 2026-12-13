@@ -1,4 +1,5 @@
 import { Suspense, useDeferredValue, useState } from "react";
+import { GermanWord } from "@/components/GermanWord";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Copy, Eye, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
@@ -99,7 +100,7 @@ function SharedWords({ id, count }: { id: string; count: number }) {
   const { data } = useSuspenseQuery(schoolWordsQuery(id, page));
   return <>
     <ul className="divide-y">{data.map((word, index) => <li key={index} className="py-2">
-      <div className="grid grid-cols-2 gap-3 text-sm"><b className="break-words">{word.german}</b><span className="break-words">{word.french}</span></div>
+      <div className="grid grid-cols-2 gap-3 text-sm"><b className="break-words"><GermanWord text={word.german} /></b><span className="break-words">{word.french}</span></div>
       {word.example_de && <p className="mt-1 break-words text-sm text-muted-foreground">{word.example_de} — {word.example_fr}</p>}
     </li>)}</ul>
     {count > 50 && <div className="flex items-center justify-between gap-2">

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { GermanWord } from "@/components/GermanWord";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { canRecognize, listenGerman } from "@/lib/recognition";
@@ -271,7 +272,7 @@ export function WortTetris({ listId, onQuit }: { listId: string; onQuit: () => v
         {missed.length > 0 && (
           <div className="text-left">
             <p className="font-bold">Mots à revoir :</p>
-            <ul className="text-sm">{missed.map((w) => <li key={w.id}>{w.german} — {w.french}</li>)}</ul>
+            <ul className="text-sm">{missed.map((w) => <li key={w.id}><GermanWord text={w.german} /> — {w.french}</li>)}</ul>
           </div>
         )}
         <div className="flex justify-center gap-2">

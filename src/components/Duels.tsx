@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { GermanWord } from "@/components/GermanWord";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useStudyTimer } from "@/lib/study-time";
@@ -45,7 +46,7 @@ function Play({ duelId, onEnd }: { duelId: string; onEnd: () => void }) {
     <ExerciseViewport className="duel-exercise">
       <Button variant="ghost" size="sm" className="self-start" onClick={onEnd}>← Retour</Button>
       <p className="text-sm text-muted-foreground">Question {(q.index ?? 0) + 1}/{q.total} · sois rapide !</p>
-      <p className="exercise-prompt flex min-h-0 flex-1 items-center justify-center overflow-y-auto text-center text-3xl font-bold">{q.german}</p>
+      <p className="exercise-prompt flex min-h-0 flex-1 items-center justify-center overflow-y-auto text-center text-3xl font-bold"><GermanWord text={q.german ?? ""} /></p>
       <div className="exercise-answers grid shrink-0 grid-cols-2 gap-2 overflow-y-auto">
         {q.choices?.map((c) => {
           const state = feedback && (c === feedback.answer ? "border-success bg-success/15" : c === feedback.choice ? "border-destructive bg-destructive/15" : "");

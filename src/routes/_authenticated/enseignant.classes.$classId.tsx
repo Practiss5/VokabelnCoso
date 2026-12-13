@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { GermanWord } from "@/components/GermanWord";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -156,7 +157,7 @@ function ClassPage() {
               const top = Object.entries(w.errs).sort((a, b) => b[1] - a[1])[0];
               return (
                 <tr key={w.german + w.french}>
-                  <td className="p-3"><b>{w.german}</b> <span className="text-muted-foreground">— {w.french}</span></td>
+                  <td className="p-3"><b><GermanWord text={w.german} /></b> <span className="text-muted-foreground">— {w.french}</span></td>
                   <td className="p-3">{w.ko}</td>
                   <td className="p-3">{Math.round((w.ok / (w.ok + w.ko)) * 100)} %</td>
                   <td className="p-3">{w.students.size}</td>

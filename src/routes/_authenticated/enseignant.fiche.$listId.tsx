@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { GermanWord } from "@/components/GermanWord";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -66,7 +67,7 @@ function Sheet() {
             {data.words.map((w) => (
               <label key={w.id} className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={ids.includes(w.id)} onChange={() => toggle(w.id)} className="h-4 w-4" />
-                <span><b>{w.german}</b> — {w.french}</span>
+                <span><b><GermanWord text={w.german} /></b> — {w.french}</span>
               </label>
             ))}
           </div>
