@@ -379,6 +379,13 @@
       "when": 1797062284342,
       "tag": "0053_homework_plural_writing_qualification",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797352482078,
+      "tag": "0054_revoke_check_add_study_time",
+      "breakpoints": true
     }
   ]
 }

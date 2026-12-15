@@ -54,14 +54,23 @@ function squishWritten(s: string): string {
   return normalizeAnswer(s.normalize("NFD").replace(/[\u0323\u0331\u0332]/g, "")).replace(/[\s\u00a0,;.…·•?!:¿¡«»"'“”„‟’‘´`\-–—‑]/g, "");
 }
 
+/** Singular with article for nouns carrying a plural/note suffix ("die Stadt, ”-e" → "die Stadt"). */
+function nounSingular(o: string): string | null {
+  const s = o.trim();
+  const sep = s.search(/[,(]/);
+  if (sep <= 0) return null;
+  const head = s.slice(0, sep).trimEnd();
+  return /^(?:der|die|das)\s+\S/i.test(head) ? head : null;
+}
+
 /** Every spelling that counts as correct: full text, "/" variants, singular with article. */
 function writtenVariants(expected: string): string[] {
   const out = new Set<string>();
   for (const o of answerOptions(expected)) {
     out.add(o);
     // Nouns like "die Stadt, ”-e": the singular with article is enough.
-    const m = o.trim().match(/^(der|die|das)\s+[^,(]+?(?=\s*[,(])/i);
-    if (m) out.add(m[0]);
+    const sing = nounSingular(o);
+    if (sing) out.add(sing);
   }
   return [...out];
 }
@@ -105,7 +114,7 @@ export function isNearMiss(typed: string, expected: string): boolean {
   const sq = (s: string) => normalizeAnswer(s).replace(/[^a-zäöüß]/g, "");
   const t = sq(typed);
   return answerOptions(expected).some((o) => {
-    const sing = o.trim().match(/^(der|die|das)\s+[^,(]+?(?=\s*[,(])/i)?.[0];
+    const sing = nounSingular(o);
     return [o, sing].some((x) => x && levenshtein(sq(x), t) === 1);
   });
 }

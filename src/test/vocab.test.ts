@@ -202,3 +202,13 @@ describe("points jamais exigés", () => {
   });
 });
 
+describe("protection contre les entrées surdimensionnées", () => {
+  it("valide sans blocage une entrée allemande contenant beaucoup d'espaces", () => {
+    const oversized = `der ${" ".repeat(20_000)}Hund`;
+    const start = performance.now();
+    expect(isWrittenCorrect("der Hund", oversized)).toBe(true);
+    expect(isNearMiss("der Hnd", oversized)).toBe(true);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+});
+
