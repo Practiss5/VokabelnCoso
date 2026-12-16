@@ -20,6 +20,16 @@ const fmt = (d: string) => new Date(d).toLocaleString("fr-FR", { weekday: "long"
 /** Copy of a homework for another class: same list, words, instructions and thresholds, untouched. */
 export const dupPayload = (h: { list_id: string; instructions: string; word_ids: string[] | null; requirements: HwRequirements | null }, teacherId: string, classId: string, dueIso: string) =>
   ({ teacher_id: teacherId, class_id: classId, list_id: h.list_id, due_at: dueIso, instructions: h.instructions, word_ids: h.word_ids, requirements: h.requirements });
+/** One independent homework per ticked class, each with its own deadline; only the current class can be limited to some students. Null when a date is missing. */
+export function classHomeworkRows<B extends object>(base: B, current: { classId: string; due: string; studentIds: string[] | null }, others: ReadonlyMap<string, string>) {
+  const entries: [string, string][] = [[current.classId, current.due], ...[...others].filter(([id]) => id !== current.classId)];
+  if (entries.some(([, d]) => !d || Number.isNaN(new Date(d).getTime()))) return null;
+  return entries.map(([class_id, d]) => ({
+    ...base, class_id, due_at: new Date(d).toISOString(),
+    // Same keys on every row (one bulk insert); null = the whole class.
+    student_ids: class_id === current.classId ? current.studentIds : null,
+  }));
+}
 const toLocalInput = (d: string) => { const x = new Date(d); return new Date(x.getTime() - x.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 
 type Hw = {
@@ -47,6 +57,8 @@ export function TeacherHomework({ classId, students }: { classId: string; studen
   const [dup, setDup] = useState<string | null>(null);
   // null = the whole class; otherwise only the ticked students get the homework.
   const [only, setOnly] = useState<Set<string> | null>(null);
+  // Other classes that get the same homework, each with its own deadline (class id → local date).
+  const [others, setOthers] = useState<Map<string, string>>(new Map());
   const [showArchived, setShowArchived] = useState(false);
   const { data } = useQuery({
     queryKey: ["homeworks", classId],
@@ -90,18 +102,21 @@ export function TeacherHomework({ classId, students }: { classId: string; studen
     if (!HW_MODES.some((m) => req[m.id] != null)) { toast.error("Choisis au moins un exercice."); return; }
     if (only && !only.size) { toast.error("Choisis au moins un élève."); return; }
     const { data: u } = await supabase.auth.getUser();
-    // Make sure the class can open the list.
-    await supabase.from("list_assignments").upsert({ list_id: listId, class_id: classId }, { onConflict: "list_id,class_id", ignoreDuplicates: true });
-    const { error } = await supabase.from("homeworks").insert({
-      teacher_id: u.user!.id, class_id: classId, list_id: listId, due_at: new Date(due).toISOString(), instructions: text.trim(),
+    const rows = classHomeworkRows(
       // Always freeze the chosen words: words added to the list later never join this homework.
-      word_ids: [...picked], requirements: req,
-      ...(only ? { student_ids: [...only] } : {}),
-    });
+      { teacher_id: u.user!.id, list_id: listId, instructions: text.trim(), word_ids: [...picked], requirements: req },
+      { classId, due, studentIds: only ? [...only] : null }, others,
+    );
+    if (!rows) { toast.error("Indique une date limite pour chaque classe cochée."); return; }
+    // Make sure every chosen class can open the list.
+    const shared = await supabase.from("list_assignments").upsert(rows.map((r) => ({ list_id: listId, class_id: r.class_id })), { onConflict: "list_id,class_id", ignoreDuplicates: true });
+    if (shared.error) { toast.error(shared.error.message); return; }
+    // One insert: either every class gets its homework or none does.
+    const { error } = await supabase.from("homeworks").insert(rows);
     if (error) { toast.error(error.message); return; }
-    toast.success(only ? `Devoir donné à ${only.size} élève${only.size > 1 ? "s" : ""}` : "Devoir donné à la classe");
-    setText(""); setDue(""); setListId(""); setPicked(new Set()); setOnly(null);
-    qc.invalidateQueries({ queryKey: ["homeworks", classId] });
+    toast.success(rows.length > 1 ? `Devoir donné à ${rows.length} classes` : only ? `Devoir donné à ${only.size} élève${only.size > 1 ? "s" : ""}` : "Devoir donné à la classe");
+    setText(""); setDue(""); setListId(""); setPicked(new Set()); setOnly(null); setOthers(new Map());
+    for (const r of rows) qc.invalidateQueries({ queryKey: ["homeworks", r.class_id] });
     qc.invalidateQueries({ queryKey: ["class", classId] });
   }
   async function duplicate(h: Hw, f: FormData) {
@@ -232,7 +247,29 @@ export function TeacherHomework({ classId, students }: { classId: string; studen
             </>
           )}
         </fieldset>
-        <Button type="submit">Donner en devoir</Button>
+        {data && data.classes.some((c) => c.id !== classId) && (
+          <fieldset className="rounded-lg border p-3">
+            <legend className="px-1 text-sm font-semibold">Donner aussi à d'autres classes{others.size ? ` (${others.size})` : ""}</legend>
+            <div className="grid gap-1">
+              {data.classes.filter((c) => c.id !== classId).map((c) => {
+                const on = others.has(c.id);
+                return (
+                  <div key={c.id} className="grid items-center gap-2 rounded bg-secondary px-2 py-1.5 text-sm sm:grid-cols-[minmax(0,1fr)_auto]">
+                    <label className="flex min-w-0 cursor-pointer items-center gap-2">
+                      <input type="checkbox" checked={on} className="h-4 w-4 shrink-0"
+                        onChange={() => setOthers((o) => { const n = new Map(o); if (n.has(c.id)) n.delete(c.id); else n.set(c.id, due); return n; })} />
+                      <span className="truncate">{c.name}</span>
+                    </label>
+                    {on && <Input required type="datetime-local" aria-label={`Date limite pour ${c.name}`} value={others.get(c.id) ?? ""}
+                      onChange={(e) => setOthers((o) => new Map(o).set(c.id, e.target.value))} className="h-9 w-full sm:w-auto" />}
+                  </div>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">Chaque classe cochée reçoit son propre devoir, avec sa date limite, les mêmes mots et les mêmes exercices.{only ? " Le choix de certains élèves ne vaut que pour cette classe : les autres classes le reçoivent en entier." : ""}</p>
+          </fieldset>
+        )}
+        <Button type="submit">{others.size ? `Donner en devoir à ${others.size + 1} classes` : "Donner en devoir"}</Button>
       </form>
       {data && data.hw.some((h) => h.archived_at) && (
         <Button size="sm" variant="outline" onClick={() => setShowArchived((v) => !v)}>

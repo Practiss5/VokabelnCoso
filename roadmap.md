@@ -4,6 +4,7 @@
 - Devoirs (règle 80 % QCM / 60 % écrit), série 🔥, classeurs partageables, audio, prononciation 🎙️, fiches de contrôle (Word/CSV), cartes à relier, mode sombre, QCM inversé, historique masqué, choix du mode par l'élève.
 
 ## En cours
+- [x] Devoir à plusieurs classes : cases « Donner aussi à d'autres classes » avec une date limite par classe, un devoir indépendant par classe ; 3 tests, vrai devoir donné à deux classes d'essai puis relu en base, téléphone/ordinateur vérifiés, données d'essai supprimées ; non publié.
 - [x] Option pluriel sous Écriture : case dans le devoir, deux champs Singulier/Pluriel, mot complet ou terminaison ; devoir réel fait par un élève d’essai sur téléphone (réponses justes et fausse enregistrées et rattachées au devoir, 3/3 validés), données d’essai supprimées ; non publié.
 - [x] Couleurs des articles : der bleu, die rouge, das vert, pluriel et suffixes jaune/orange sur les cartes, QCM, corrections, duels et listes enseignant ; 4 tests passent, couleurs vérifiées côté élève sur téléphone ; non publié.
 - [x] Noms des élèves : boutons d’enregistrement en haut et en bas, confirmation, modifications visibles, validation au clavier et ordre stable ; 2 tests passent, deux noms réellement sauvegardés puis relus après rechargement, ordinateur/mobile vérifiés, classe et codes temporaires supprimés ; non publié.

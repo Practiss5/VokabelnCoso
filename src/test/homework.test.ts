@@ -163,3 +163,20 @@ describe("individual homework", () => {
   it("a duplicate goes back to the whole class", () =>
     expect(dupPayload({ list_id: "L", instructions: "", word_ids: ["a"], requirements: null, student_ids: ["b"] } as Parameters<typeof dupPayload>[0], "T", "C2", "x")).not.toHaveProperty("student_ids"));
 });
+
+import { classHomeworkRows } from "@/components/Homework";
+describe("homework for several classes", () => {
+  const base = { teacher_id: "T", list_id: "L", instructions: "", word_ids: ["a"], requirements: { typing: 0.7 } };
+  it("gives each class its own deadline", () => {
+    const rows = classHomeworkRows(base, { classId: "C1", due: "2030-01-07T10:00", studentIds: null }, new Map([["C2", "2030-01-08T14:00"]]));
+    expect(rows?.map((r) => [r.class_id, r.due_at])).toEqual([["C1", new Date("2030-01-07T10:00").toISOString()], ["C2", new Date("2030-01-08T14:00").toISOString()]]);
+    expect(rows?.every((r) => r.word_ids === base.word_ids && r.requirements === base.requirements)).toBe(true);
+  });
+  it("refuses a ticked class without a date", () =>
+    expect(classHomeworkRows(base, { classId: "C1", due: "2030-01-07T10:00", studentIds: null }, new Map([["C2", ""]]))).toBeNull());
+  it("limits chosen students to the current class only", () => {
+    const rows = classHomeworkRows(base, { classId: "C1", due: "2030-01-07T10:00", studentIds: ["s1"] }, new Map([["C2", "2030-01-08T14:00"]]));
+    expect(rows?.[0]).toMatchObject({ student_ids: ["s1"] });
+    expect(rows?.[1]?.student_ids).toBeNull();
+  });
+});
