@@ -91,7 +91,7 @@ function Review() {
     const sm = hw ? hwSession(m, hw.req) : { mode: m as DailyMode, dirs: [undefined] };
     const [list, words, prog] = await Promise.all([
       supabase.from("vocab_lists").select("title").eq("id", listId).single(),
-      supabase.from("words").select("id, german, french, example_de, example_fr").eq("list_id", listId),
+      supabase.from("words").select("id, german, french, example_de, example_fr, audio_path").eq("list_id", listId),
       // Each mode schedules its own skill: a QCM success does not delay the writing review.
       supabase.from("skill_progress").select("word_id, due_at, step, wrong_count, correct_count")
          .eq("student_id", me.id).eq("skill", SKILL_OF_MODE[sm.mode as keyof typeof SKILL_OF_MODE] ?? "translation"),

@@ -1,6 +1,6 @@
 // Pure helpers for review sessions (tested in src/test/vocab.test.ts).
 
-export type Word = { id: string; german: string; french: string; example_de?: string; example_fr?: string };
+export type Word = { id: string; german: string; french: string; example_de?: string; example_fr?: string; audio_path?: string | null };
 export type Progress = {
   word_id: string;
   due_at: string;

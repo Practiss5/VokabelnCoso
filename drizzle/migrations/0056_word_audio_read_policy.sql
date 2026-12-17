@@ -1,0 +1,1 @@
+CREATE POLICY "Signed-in users listen to word audio" ON storage.objects FOR SELECT TO authenticated USING (bucket_id = 'word-audio');

@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { generateExamples } from "@/lib/examples.functions";
 import { EXAMPLE_BATCH_SIZE } from "@/lib/example-selection";
+import { generateWordAudio } from "@/lib/word-audio.functions";
+import { AUDIO_BATCH_SIZE, validAudioPath } from "@/lib/word-audio";
 import { supabase } from "@/integrations/supabase/client";
 import { meQuery } from "@/lib/session";
 import { AppShell } from "@/components/AppShell";
@@ -41,7 +43,7 @@ function ListEditor() {
     queryFn: async () => {
       const [list, words, classes, assigned] = await Promise.all([
         supabase.from("vocab_lists").select("id, title, level, school_grade, is_shared").eq("id", listId).single(),
-        supabase.from("words").select("id, german, french, example_de, example_fr").eq("list_id", listId).order("created_at"),
+        supabase.from("words").select("id, german, french, example_de, example_fr, audio_path").eq("list_id", listId).order("created_at"),
         supabase.from("classes").select("id, name").eq("teacher_id", me?.id ?? "").order("name"),
         supabase.from("list_assignments").select("class_id").eq("list_id", listId),
       ]);
@@ -124,6 +126,30 @@ function ListEditor() {
       toast.error(`${updated ? `${updated} phrases enregistrées. ` : ""}${e instanceof Error ? e.message : "Erreur"}`);
     } finally { await refresh(); setGenBusy(false); }
   }
+  const recordAudio = useServerFn(generateWordAudio);
+  const [audioDone, setAudioDone] = useState(0);
+  const [audioBusy, setAudioBusy] = useState(false);
+  async function recordSelected() {
+    if (genBusy || !selectedWords.length) return;
+    const todo = selectedWords.filter((word) => !validAudioPath(word.audio_path));
+    if (!todo.length) { toast.success("Ces mots ont déjà leur audio enregistré."); return; }
+    setGenBusy(true);
+    setAudioBusy(true);
+    setAudioDone(0);
+    let saved = 0;
+    try {
+      for (let offset = 0; offset < todo.length; offset += AUDIO_BATCH_SIZE) {
+        const r = await recordAudio({ data: { listId, wordIds: todo.slice(offset, offset + AUDIO_BATCH_SIZE).map((word) => word.id) } });
+        saved += r.saved;
+        setAudioDone(saved);
+        if (r.error) throw new Error(r.error);
+      }
+      if (saved === todo.length) toast.success(`Audio enregistré pour ${saved} mot(s)`);
+      else toast.error(`Audio enregistré pour ${saved} mot(s) sur ${todo.length}. Relancez pour les mots restants.`);
+    } catch (e) {
+      toast.error(`${saved ? `${saved} audio(s) enregistré(s). ` : ""}${e instanceof Error ? e.message : "Erreur"}`);
+    } finally { await refresh(); setGenBusy(false); setAudioBusy(false); }
+  }
   async function setLevel(level: string) {
     const { error } = await supabase.from("vocab_lists").update({ level }).eq("id", listId);
     if (error) toast.error(error.message); else refresh();
@@ -148,6 +174,8 @@ function ListEditor() {
 
   if (!data) return <p>Chargement…</p>;
   const missing = data.words.filter((w) => !w.example_de.trim()).length;
+  const withoutAudio = data.words.filter((w) => !validAudioPath(w.audio_path));
+  const audioTodo = selectedWords.filter((w) => !validAudioPath(w.audio_path)).length;
   const dupIds = duplicateWordIds(data.words);
   async function cleanDuplicates() {
     const n = dupIds.size;
@@ -216,7 +244,15 @@ function ListEditor() {
             <Button size="sm" variant="outline" disabled={genBusy || missing === 0} onClick={() => setSelectedWordIds(new Set(data.words.filter((word) => !word.example_de.trim()).map((word) => word.id)))}>Sélectionner sans phrase</Button>
             <Button size="sm" variant="ghost" disabled={genBusy || !selectedWords.length} onClick={() => setSelectedWordIds(new Set())}>Tout décocher</Button>
           </div>
-          <Button size="sm" className="h-auto min-h-9 self-start whitespace-normal text-left" disabled={genBusy || !selectedWords.length} onClick={generateSelected}>{genBusy ? "Génération…" : `✨ Proposer les phrases pour la sélection (${selectedWords.length})`}</Button>
+          <Button size="sm" className="h-auto min-h-9 self-start whitespace-normal text-left" disabled={genBusy || !selectedWords.length} onClick={generateSelected}>{genBusy && !audioBusy ? "Génération…" : `✨ Proposer les phrases pour la sélection (${selectedWords.length})`}</Button>
+        </div>
+        <div className="mt-3 flex flex-col gap-3 rounded-lg bg-secondary p-3 text-sm">
+          <span>Prononciation enregistrée : {data.words.length - withoutAudio.length}/{data.words.length} mots. La voix IA lit le mot avec son article, une seule fois : les élèves réécoutent ensuite l’enregistrement sans nouveau coût.</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" disabled={genBusy || !withoutAudio.length} onClick={() => setSelectedWordIds(new Set(withoutAudio.map((word) => word.id)))}>Sélectionner sans audio</Button>
+            <Button size="sm" className="h-auto min-h-9 whitespace-normal text-left" disabled={genBusy || !audioTodo} onClick={recordSelected}>{audioBusy ? `Enregistrement… ${audioDone}/${audioTodo}` : `🎙️ Générer l’audio pour la sélection (${audioTodo})`}</Button>
+          </div>
+          <span className="text-xs text-muted-foreground">Powered by ElevenLabs</span>
         </div>
         {dupIds.size > 0 && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive bg-destructive/10 p-3 text-sm">
@@ -269,7 +305,7 @@ function ListEditor() {
   );
 }
 
-type W = { id: string; german: string; french: string; example_de: string; example_fr: string };
+type W = { id: string; german: string; french: string; example_de: string; example_fr: string; audio_path: string | null };
 function WordRow({ word, listId, duplicate, allWords, onChange, selected, selectionBusy, onSelect }: { word: W; listId: string; duplicate: boolean; allWords: W[]; onChange: () => void; selected: boolean; selectionBusy: boolean; onSelect: (checked: boolean) => void }) {
   const [editing, setEditing] = useState(false);
   const [de, setDe] = useState(word.german);
@@ -316,7 +352,8 @@ function WordRow({ word, listId, duplicate, allWords, onChange, selected, select
       <div className="min-w-0 flex-1 basis-64">
         <div className="flex items-center gap-2">
           <span className="min-w-0 break-words"><b><GermanWord text={word.german} /></b> {duplicate && <span title="Ce mot apparaît plusieurs fois dans la liste">⚠️</span>} <span className="text-muted-foreground">— {word.french}</span></span>
-          <GermanAudio text={word.german} />
+          <GermanAudio text={word.german} audioPath={word.audio_path} />
+          {validAudioPath(word.audio_path) && <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-xs" title="Prononciation enregistrée">🎙️ IA</span>}
         </div>
         {word.example_de && <div className="mt-1 flex items-center gap-2">
           <span className="min-w-0 break-words text-sm italic">{word.example_de} <span className="not-italic text-muted-foreground">{word.example_fr}</span></span>

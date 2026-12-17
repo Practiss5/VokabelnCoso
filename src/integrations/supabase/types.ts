@@ -981,6 +981,7 @@ export type Database = {
       }
       words: {
         Row: {
+          audio_path: string | null
           created_at: string
           example_de: string
           example_fr: string
@@ -991,6 +992,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          audio_path?: string | null
           created_at?: string
           example_de?: string
           example_fr?: string
@@ -1000,6 +1002,7 @@ export type Database = {
           list_id: string
         }
         Update: {
+          audio_path?: string | null
           created_at?: string
           example_de?: string
           example_fr?: string

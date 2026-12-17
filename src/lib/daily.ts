@@ -8,7 +8,7 @@ export const dailyQuery = (studentId: string, classId: string, listId?: string) 
     queryKey: ["daily", studentId, classId, listId ?? "all"],
     queryFn: async () => {
       const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
-      const assignments = supabase.from("list_assignments").select("vocab_lists(words(id, german, french, example_de, example_fr))").eq("class_id", classId);
+      const assignments = supabase.from("list_assignments").select("vocab_lists(words(id, german, french, example_de, example_fr, audio_path))").eq("class_id", classId);
       const [a, sk, today, games] = await Promise.all([
         listId ? assignments.eq("list_id", listId) : assignments,
         supabase.from("skill_progress").select("word_id, skill, step, due_at, wrong_count, correct_count, last_reviewed_at").eq("student_id", studentId),

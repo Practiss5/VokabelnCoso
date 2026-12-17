@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { GermanAudio } from "@/components/GermanAudio";
 import { GermanWord } from "@/components/GermanWord";
 import { reviewSpeech } from "@/lib/speech";
+import { validAudioPath } from "@/lib/word-audio";
 import { canRecognize, listenGerman } from "@/lib/recognition";
 import { nounPluralForms, checkNounForms } from "@/lib/noun-plural";
 
@@ -85,6 +86,8 @@ export function ReviewSession({ items, pool, title, notice, onQuit, endActions, 
   const isQcm = mode === "choice" || mode === "listen";
   const reverse = useMemo(() => isQcm && (item?.dir ? item.dir === "fr_de" : qcmReverse(qcmDirection)), [index, mode, qcmDirection]); // eslint-disable-line react-hooks/exhaustive-deps
   const target = word ? (reverse ? word.german : word.french) : "";
+  const recordedAudio = useMemo(() => new Map(pool.map((w) => [w.german, w.audio_path] as const)), [pool]);
+  const speech = word && mode ? reviewSpeech(word, reverse ? "typing" : mode === "listen" ? "dictation" : mode, answered !== null) : "";
   const choices = useMemo(() => (word ? buildChoices(word, pool, Math.random, reverse, mode === "listen" ? 3 : 4) : []), [word, pool, reverse, mode]);
   // Audio QCM French → German: the German options are only heard, never shown before answering.
   const audioChoices = mode === "listen" && reverse;
@@ -240,9 +243,10 @@ export function ReviewSession({ items, pool, title, notice, onQuit, endActions, 
         )}
         {mode === "flashcard" && answered !== null && <p className="mt-4 text-xl">{word.french}</p>}
         <div className="mt-3 flex justify-center">
-          <GermanAudio key={`${index}-${answered}`} autoPlay={(mode === "dictation" || (mode === "listen" && !reverse)) && answered === null} large={(mode === "dictation" || (mode === "listen" && !reverse)) && answered === null} text={reviewSpeech(word, reverse ? "typing" : mode === "listen" ? "dictation" : mode, answered !== null)}
+          <GermanAudio key={`${index}-${answered}`} autoPlay={(mode === "dictation" || (mode === "listen" && !reverse)) && answered === null} large={(mode === "dictation" || (mode === "listen" && !reverse)) && answered === null} text={speech} audioPath={speech === word.german ? word.audio_path : null}
             label={mode === "context" ? "Écouter la phrase" : "Écouter le mot"} />
         </div>
+        {((speech === word.german && validAudioPath(word.audio_path)) || (audioChoices && choices.some((c) => validAudioPath(recordedAudio.get(c))))) && <p className="mt-1 text-[10px] leading-none text-muted-foreground">Powered by ElevenLabs</p>}
       </div>
 
       <div className="exercise-answers min-h-0 shrink-0 space-y-2 overflow-y-auto">
@@ -259,7 +263,7 @@ export function ReviewSession({ items, pool, title, notice, onQuit, endActions, 
             const state = answered === null ? "" : c === target ? "border-success bg-success text-success-foreground" : c === picked ? "border-destructive bg-destructive text-destructive-foreground" : "opacity-60";
             return (
               <div key={c} className={`word-card flex min-h-14 items-center gap-3 px-4 py-2 ${state}`}>
-                <GermanAudio text={c} label={`Écouter ${"ABC"[i]}`} />
+                <GermanAudio text={c} audioPath={recordedAudio.get(c)} label={`Écouter ${"ABC"[i]}`} />
                 <Button variant="ghost" disabled={answered !== null} onClick={() => { setPicked(c); answer(c === target, c); }} className="h-auto flex-1 whitespace-normal text-left text-base font-medium">
                   {answered === null ? `Choisir ${"ABC"[i]}` : `${"ABC"[i]} · ${c}`}
                 </Button>
