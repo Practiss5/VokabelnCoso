@@ -4,6 +4,8 @@
 - Devoirs (règle 80 % QCM / 60 % écrit), série 🔥, classeurs partageables, audio, prononciation 🎙️, fiches de contrôle (Word/CSV), cartes à relier, mode sombre, QCM inversé, historique masqué, choix du mode par l'élève.
 
 ## En cours
+- [x] Alerte de blocage du pluriel : lecture sans expression à retours arrière ; tests de mots importés très longs et maintien des pluriels existants.
+- [ ] Deux alertes d’identité enseignant : décision de Maxime attendue avant de modifier l’approbation des nouveaux collègues (vérification indépendante sans e-mail obligatoire) ; accès actuels inchangés.
 - [x] Audio IA des mots : voix Eldrin choisie, génération ciblée et fichiers privés réutilisés ; coût de génération expliqué sur la liste. Trois nouveaux audios réellement générés, puis réutilisés lors d’un second essai ; lecture et réécoute dans les écrans QCM audio et dictée vérifiées à 390×630, avec la session enseignant (pas de compte élève, aucune réponse enregistrée). Listes d’essai supprimées, mémoire et règle enregistrées ; non publié. Le quiz au tableau garde la voix de l’appareil ; l’accès audio avec une vraie session élève et Safari/iPhone physique restent non vérifiés.
 - [x] Devoir à plusieurs classes : cases « Donner aussi à d'autres classes » avec une date limite par classe, un devoir indépendant par classe ; 3 tests, vrai devoir donné à deux classes d'essai puis relu en base, téléphone/ordinateur vérifiés, données d'essai supprimées ; non publié.
 - [x] Option pluriel sous Écriture : case dans le devoir, deux champs Singulier/Pluriel, mot complet ou terminaison ; devoir réel fait par un élève d’essai sur téléphone (réponses justes et fausse enregistrées et rattachées au devoir, 3/3 validés), données d’essai supprimées ; non publié.

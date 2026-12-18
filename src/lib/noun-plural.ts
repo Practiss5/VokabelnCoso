@@ -4,9 +4,16 @@ export type NounPlural = { singular: string; suffix: string; plural: string | nu
 
 /** Only explicit textbook plural information is used; never guess a missing plural. */
 export function nounPluralForms(german: string): NounPlural | null {
-  const match = german.trim().match(/^((?:der|die|das)\s+[^,()]+)\s*[,()]\s*([^,)]+)\)?\s*$/i);
-  const singular = match?.[1]?.trim();
-  const suffix = match?.[2]?.trim();
+  // Split once, rather than backtracking across overlapping space quantifiers.
+  // Stored/imported words are untrusted, including extremely long malformed text.
+  const text = german.trim();
+  const separator = text.search(/[,()]/);
+  if (separator <= 0) return null;
+  const singular = text.slice(0, separator).trimEnd();
+  if (!/^(?:der|die|das)\s+\S/i.test(singular)) return null;
+  let suffix = text.slice(separator + 1).trim();
+  if (suffix.endsWith(")")) suffix = suffix.slice(0, -1).trimEnd();
+  if (/[,)]/.test(suffix)) return null;
   if (!singular || !suffix || /^(?:sg|sing|pl|plural)\.?$/i.test(suffix)) return null;
   const noun = singular.replace(/^(der|die|das)\s+/i, "").normalize("NFD").replace(/\u0323/g, "").normalize("NFC");
   if (/^die\s+/i.test(suffix)) return { singular, suffix, plural: suffix };

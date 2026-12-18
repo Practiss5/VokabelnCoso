@@ -6,6 +6,19 @@ import { homeworkStatus, buildHomeworkPractice } from "@/lib/vocab";
 const word = { id: "11111111-1111-4111-8111-111111111111", german: "das Haus, ”-er", french: "la maison" };
 const input = (singular: string, plural: string) => answerSchema.parse({ _word: word.id, _mode: "typing", _correct: true, _given: "das Haus", _noun_forms: [singular, plural] });
 describe("optional homework plural writing", () => {
+  it("handles long malformed imported nouns without backtracking", () => {
+    const spaces = " ".repeat(20_000);
+    const started = performance.now();
+    expect(nounPluralForms(`der Hund${spaces},${spaces}-e${spaces}!`)).toBeNull();
+    expect(nounPluralForms(`der ${spaces}, -e`)).toBeNull();
+    expect(nounPluralForms(`der Hund${spaces},${spaces}-e${spaces}`)?.plural).toBe("die Hunde");
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+  it("keeps parenthesized plural notation and rejects extra separators", () => {
+    expect(nounPluralForms("das Haus (”-er)")?.plural).toBe("die Häuser");
+    expect(nounPluralForms("das Haus, ”-er, autre")).toBeNull();
+    expect(nounPluralForms("das Haus (”-er))")).toBeNull();
+  });
   it("accepts the complete plural with or without its article", () => {
     const noun = nounPluralForms(word.german);
     expect(noun?.plural).toBe("die Häuser");
