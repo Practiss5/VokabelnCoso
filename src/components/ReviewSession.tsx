@@ -270,7 +270,7 @@ export function ReviewSession({ items, pool, title, notice, onQuit, endActions, 
               </div>
             );
           })}
-          {!canSpeak && <p className="rounded-lg bg-secondary p-3 text-center text-sm">Aucune voix allemande sur cet appareil : cet exercice est impossible ici.</p>}
+          {!canSpeak && choices.some((c) => !validAudioPath(recordedAudio.get(c))) && <p className="rounded-lg bg-secondary p-3 text-center text-sm">Certains mots n’ont pas d’enregistrement et aucune voix allemande n’est disponible sur cet appareil.</p>}
         </div>
       )}
       {isQcm && !audioChoices && (
@@ -329,7 +329,7 @@ export function ReviewSession({ items, pool, title, notice, onQuit, endActions, 
         </div>
       )}
 
-      {mode === "dictation" && !canSpeak && (
+      {mode === "dictation" && !canSpeak && !validAudioPath(word.audio_path) && (
         <p className="rounded-lg bg-secondary p-3 text-center text-sm">Aucune voix allemande sur cet appareil : la dictée est impossible ici. Essaie un autre mode ou un autre navigateur.</p>
       )}
       {mode === "typing" && verb && (

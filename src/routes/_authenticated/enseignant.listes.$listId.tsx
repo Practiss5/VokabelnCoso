@@ -247,7 +247,7 @@ function ListEditor() {
           <Button size="sm" className="h-auto min-h-9 self-start whitespace-normal text-left" disabled={genBusy || !selectedWords.length} onClick={generateSelected}>{genBusy && !audioBusy ? "Génération…" : `✨ Proposer les phrases pour la sélection (${selectedWords.length})`}</Button>
         </div>
         <div className="mt-3 flex flex-col gap-3 rounded-lg bg-secondary p-3 text-sm">
-          <span>Prononciation enregistrée : {data.words.length - withoutAudio.length}/{data.words.length} mots. La voix IA lit le mot avec son article, une seule fois : les élèves réécoutent ensuite l’enregistrement sans nouveau coût.</span>
+          <span>Prononciation enregistrée : {data.words.length - withoutAudio.length}/{data.words.length} mots. Voix Eldrin en allemand, uniquement les mots. La génération utilise des crédits IA ; les élèves réécoutent ensuite le fichier sans nouvelle génération ni crédits IA supplémentaires.</span>
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" disabled={genBusy || !withoutAudio.length} onClick={() => setSelectedWordIds(new Set(withoutAudio.map((word) => word.id)))}>Sélectionner sans audio</Button>
             <Button size="sm" className="h-auto min-h-9 whitespace-normal text-left" disabled={genBusy || !audioTodo} onClick={recordSelected}>{audioBusy ? `Enregistrement… ${audioDone}/${audioTodo}` : `🎙️ Générer l’audio pour la sélection (${audioTodo})`}</Button>
@@ -348,7 +348,7 @@ function WordRow({ word, listId, duplicate, allWords, onChange, selected, select
     );
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-2">
-      <Checkbox aria-label={`Sélectionner ${word.german} pour une phrase IA`} checked={selected} disabled={selectionBusy || busy} onCheckedChange={(value) => onSelect(value === true)} />
+      <Checkbox aria-label={`Sélectionner ${word.german} pour une phrase ou un audio IA`} checked={selected} disabled={selectionBusy || busy} onCheckedChange={(value) => onSelect(value === true)} />
       <div className="min-w-0 flex-1 basis-64">
         <div className="flex items-center gap-2">
           <span className="min-w-0 break-words"><b><GermanWord text={word.german} /></b> {duplicate && <span title="Ce mot apparaît plusieurs fois dans la liste">⚠️</span>} <span className="text-muted-foreground">— {word.french}</span></span>

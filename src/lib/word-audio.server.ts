@@ -1,7 +1,7 @@
 import { spokenWord } from "@/lib/word-audio";
 
 /** Change the version to record every word again with another voice. */
-export const VOICE = { id: "ktkP7Nsj67dw2zcplQYt", version: "v1" } as const;
+export const VOICE = { id: "6WwXjDDEMyNmFG95zycZ", version: "v1" } as const;
 
 /** Same spoken text and voice always give the same file, so copies of a list reuse it at no cost. */
 export async function audioPathFor(german: string): Promise<{ spoken: string; path: string } | null> {
