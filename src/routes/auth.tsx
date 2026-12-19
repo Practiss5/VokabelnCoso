@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { DysToggle } from "@/components/DysToggle";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -67,9 +67,10 @@ function StudentLogin() {
   const [code, setCode] = useState("");
   useEffect(() => { const c = localStorage.getItem("vokabeln:last-student-code"); if (c) setCode(c); }, []);
   const [info, setInfo] = useState<{ className: string; activated: boolean; reset: boolean } | null>(null);
-  const [pin, setPin] = useState("");
-  const [pin2, setPin2] = useState("");
-  const [resetCode, setResetCode] = useState("");
+  // Native inputs keep keystrokes off the full form render path; read the latest value at submission.
+  const pin = useRef("");
+  const pin2 = useRef("");
+  const resetCode = useRef("");
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
 
@@ -99,14 +100,17 @@ function StudentLogin() {
   async function submitPin(e: React.FormEvent) {
     e.preventDefault();
     if (!info) return;
-    if (!isValidPin(pin)) {
+    const enteredPin = pin.current;
+    const repeatedPin = pin2.current;
+    const enteredResetCode = resetCode.current;
+    if (!isValidPin(enteredPin)) {
       toast.error("Le code secret doit contenir exactement 6 chiffres.");
       return;
     }
     setBusy(true);
     try {
       if (info.activated) {
-        const res = await studentLogin({ data: { code, pin } });
+        const res = await studentLogin({ data: { code, pin: enteredPin } });
         if (!res.ok) {
           if (res.reason === "locked") toast.error(`Trop d'essais. Réessaie dans ${res.minutes} min.`);
           else if (res.locked_minutes) toast.error(`Code secret incorrect. Accès bloqué ${res.locked_minutes} min.`);
@@ -117,12 +121,12 @@ function StudentLogin() {
         if (error) throw error;
         navigate({ to: "/espace" });
       } else {
-        if (pin !== pin2) {
+        if (enteredPin !== repeatedPin) {
           toast.error("Les deux codes secrets ne sont pas identiques.");
           return;
         }
         if (info.reset) {
-          const res = await chooseNewStudentPin({ data: { code, pin, resetCode } });
+          const res = await chooseNewStudentPin({ data: { code, pin: enteredPin, resetCode: enteredResetCode } });
           if (!res.ok) { toast.error("Impossible d'enregistrer ce code secret. Demande à ton enseignant."); return; }
           const { error } = await supabase.auth.setSession({ access_token: res.access_token, refresh_token: res.refresh_token });
           if (error) throw error;
@@ -132,12 +136,12 @@ function StudentLogin() {
         }
         const { data, error } = await supabase.auth.signUp({
           email: studentEmail(code),
-          password: pin,
+          password: enteredPin,
           options: { data: { student_code: code } },
         });
         if (error) throw error;
         if (!data.session) {
-          const signIn = await supabase.auth.signInWithPassword({ email: studentEmail(code), password: pin });
+          const signIn = await supabase.auth.signInWithPassword({ email: studentEmail(code), password: enteredPin });
           if (signIn.error) throw signIn.error;
         }
         toast.success("Compte activé ! Bienvenue 🎉");
@@ -192,8 +196,8 @@ function StudentLogin() {
                 type="password"
                 inputMode="numeric"
                 maxLength={6}
-                value={pin}
-                onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+                defaultValue={pin.current}
+                onChange={(e) => e.target.value = pin.current = e.target.value.replace(/\D/g, "")}
                 className="font-mono text-lg tracking-widest"
               />
             </div>
@@ -208,8 +212,8 @@ function StudentLogin() {
                     required
                     autoComplete="off"
                     maxLength={8}
-                    value={resetCode}
-                    onChange={(e) => setResetCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+                    defaultValue={resetCode.current}
+                    onChange={(e) => e.target.value = resetCode.current = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "")}
                     className="font-mono text-lg tracking-widest"
                   />
                 </div>
@@ -222,8 +226,8 @@ function StudentLogin() {
                   type="password"
                   inputMode="numeric"
                   maxLength={6}
-                  value={pin}
-                  onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+                  defaultValue={pin.current}
+                  onChange={(e) => e.target.value = pin.current = e.target.value.replace(/\D/g, "")}
                   className="font-mono text-lg tracking-widest"
                 />
               </div>
@@ -235,8 +239,8 @@ function StudentLogin() {
                   type="password"
                   inputMode="numeric"
                   maxLength={6}
-                  value={pin2}
-                  onChange={(e) => setPin2(e.target.value.replace(/\D/g, ""))}
+                  defaultValue={pin2.current}
+                  onChange={(e) => e.target.value = pin2.current = e.target.value.replace(/\D/g, "")}
                   className="font-mono text-lg tracking-widest"
                 />
               </div>
@@ -248,7 +252,7 @@ function StudentLogin() {
           <Button type="submit" className="w-full" size="lg" disabled={busy}>
             {busy ? "…" : info.activated ? "Se connecter" : "Activer mon compte"}
           </Button>
-          <button type="button" className="text-sm underline" onClick={() => { setInfo(null); setPin(""); setPin2(""); }}>
+          <button type="button" className="text-sm underline" onClick={() => { setInfo(null); pin.current = ""; pin2.current = ""; }}>
             ← Utiliser un autre code
           </button>
         </form>
@@ -261,42 +265,46 @@ function StudentLogin() {
 
 function TeacherLogin() {
   const [mode, setMode] = useState<ProfMode>("login");
-  const [identifier, setIdentifier] = useState("");
-  const [password, setPassword] = useState("");
-  const [displayName, setDisplayName] = useState("");
+  // Do not re-render the form (labels, buttons and links) for each typed character.
+  const identifier = useRef("");
+  const password = useRef("");
+  const displayName = useRef("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
   const navigate = useNavigate();
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    const enteredIdentifier = identifier.current;
+    const enteredPassword = password.current;
+    const enteredName = displayName.current;
     setBusy(true);
     try {
       if (mode === "login") {
-        const { error } = await supabase.auth.signInWithPassword({ email: loginEmail(identifier), password });
+        const { error } = await supabase.auth.signInWithPassword({ email: loginEmail(enteredIdentifier), password: enteredPassword });
         if (error) {
           toast.error("Identifiant ou mot de passe incorrect.");
           return;
         }
         navigate({ to: "/espace" });
       } else if (mode === "signup") {
-        if (password.length < 6) {
+        if (enteredPassword.length < 6) {
           toast.error("Le mot de passe doit contenir au moins 6 caractères.");
           return;
         }
         const { error } = await supabase.auth.signUp({
-          email: loginEmail(identifier),
-          password,
-          options: { data: { full_name: displayName.trim() } },
+          email: loginEmail(enteredIdentifier),
+          password: enteredPassword,
+          options: { data: { full_name: enteredName.trim() } },
         });
         if (error) throw error;
         setSent("Compte créé ! Ta demande d'accès enseignant est en attente d'approbation par le responsable de l'application. Tu pourras te connecter dès qu'elle sera acceptée.");
       } else {
-        if (!identifier.includes("@")) {
+        if (!enteredIdentifier.includes("@")) {
           toast.error("La réinitialisation n'est possible qu'avec une adresse e-mail. Sinon, contacte l'administrateur.");
           return;
         }
-        const { error } = await supabase.auth.resetPasswordForEmail(identifier.trim(), {
+        const { error } = await supabase.auth.resetPasswordForEmail(enteredIdentifier.trim(), {
           redirectTo: window.location.origin + "/reset-password",
         });
         if (error) throw error;
@@ -323,8 +331,8 @@ function TeacherLogin() {
             <Input
               id="identifier"
               required
-              value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
+              defaultValue={identifier.current}
+              onChange={(e) => identifier.current = e.target.value}
               placeholder="ex. m.dupont"
               autoComplete="username"
             />
@@ -332,20 +340,21 @@ function TeacherLogin() {
           {mode === "signup" && (
             <div className="space-y-1.5">
               <Label htmlFor="displayName">Prénom et nom (affiché dans l'application)</Label>
-              <Input id="displayName" required value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+              <Input id="displayName" required defaultValue={displayName.current} onChange={(e) => displayName.current = e.target.value} />
             </div>
           )}
           {mode !== "forgot" && (
             <div className="space-y-1.5">
               <Label htmlFor="password">Mot de passe</Label>
               <Input
+                key={mode}
                 id="password"
                 type="password"
                 required
                 minLength={6}
                 autoComplete={mode === "login" ? "current-password" : "new-password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                defaultValue={password.current}
+                onChange={(e) => password.current = e.target.value}
               />
             </div>
           )}
