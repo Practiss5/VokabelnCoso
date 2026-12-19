@@ -65,7 +65,15 @@ function AuthPage() {
 
 function StudentLogin() {
   const [code, setCode] = useState("");
-  useEffect(() => { const c = localStorage.getItem("vokabeln:last-student-code"); if (c) setCode(c); }, []);
+  const codeDraft = useRef("");
+  const codeInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const savedCode = localStorage.getItem("vokabeln:last-student-code");
+    if (savedCode) {
+      codeDraft.current = savedCode;
+      if (codeInput.current) codeInput.current.value = savedCode;
+    }
+  }, []);
   const [info, setInfo] = useState<{ className: string; activated: boolean; reset: boolean } | null>(null);
   // Native inputs keep keystrokes off the full form render path; read the latest value at submission.
   const pin = useRef("");
@@ -76,7 +84,7 @@ function StudentLogin() {
 
   async function checkCode(e: React.FormEvent) {
     e.preventDefault();
-    const normalized = normalizeCode(code);
+    const normalized = normalizeCode(codeDraft.current);
     if (!isValidCode(normalized)) {
       toast.error("Le code doit contenir 8 lettres ou chiffres.");
       return;
@@ -163,9 +171,10 @@ function StudentLogin() {
             <Label htmlFor="code">Ton code personnel (donné par l'enseignant)</Label>
             <Input
               id="code"
+              ref={codeInput}
               required
-              value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              defaultValue={codeDraft.current}
+              onChange={(e) => e.target.value = codeDraft.current = e.target.value.toUpperCase()}
               placeholder="ex. K7M9P2X4"
               maxLength={10}
               className="font-mono text-lg tracking-widest"
