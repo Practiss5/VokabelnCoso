@@ -36,6 +36,14 @@ describe("server answer validation", () => {
       expect(validateAnswer(verb, answerSchema.parse({ _word: word.id, _mode: "typing", _given: given, _correct: true })).correct).toBe(false);
     }
   });
+  it("uses the actual guided fields rather than a conflicting full-string answer", () => {
+    const verb = { ...word, german: "fahren, er fährt, ist gefahren" };
+    const input = { _word: word.id, _mode: "typing", _input_kind: "guided_verb", _given: verb.german, _correct: true };
+    expect(validateAnswer(verb, answerSchema.parse({ ...input, _verb_forms: ["fahren", "", ""] })).correct).toBe(false);
+    expect(validateAnswer(verb, answerSchema.parse(input)).correct).toBe(false);
+    expect(validateAnswer(verb, answerSchema.parse({ ...input, _given: "wrong", _verb_forms: ["fahren", "fährt", "ist gefahren"] })))
+      .toEqual({ correct: true, error: null, given: "fahren, fährt, ist gefahren" });
+  });
   it("checks context and speech independently of the claimed result", () => {
     const clozeWord = { ...word, example_de: "Ich sehe [die Stadt]." };
     expect(validateAnswer(clozeWord, answerSchema.parse({ _word: word.id, _mode: "context", _given: "dieStadt", _correct: false })).correct).toBe(true);

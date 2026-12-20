@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
-  buildChoices, qcmReverse, cleanSpoken, clozeHint, isSpokenCorrect, isWrittenCorrect, isNearMiss, diagnoseAnswer, parseCloze, diffWritten, ERROR_LABELS, isAnswerCorrect, MODE_LABELS, REASON_LABELS, verbForms, checkVerbForms,
+  buildChoices, qcmReverse, cleanSpoken, clozeHint, isSpokenCorrect, isWrittenCorrect, isNearMiss, diagnoseAnswer, parseCloze, diffWritten, ERROR_LABELS, isAnswerCorrect, MODE_LABELS, REASON_LABELS, verbForms,
   type DailyItem, type DailyMode, type QcmDirection, type ErrorType, type Word,
 } from "@/lib/vocab";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { reviewSpeech } from "@/lib/speech";
 import { validAudioPath } from "@/lib/word-audio";
 import { canRecognize, listenGerman } from "@/lib/recognition";
 import { nounPluralForms, checkNounForms } from "@/lib/noun-plural";
+import { validateWrittenInput } from "@/lib/answer-validation";
 
 export type SessionItem = { word: Word; mode: DailyMode; reason?: DailyItem["reason"]; dir?: "fr_de" | "de_fr" | undefined };
 const VERB_LABELS = ["Infinitif", "er / sie / es …", "Parfait (hat / ist …)"];
@@ -108,6 +109,10 @@ export function ReviewSession({ items, pool, title, notice, onQuit, endActions, 
     }
     const args: AnswerArgs = { _word: word.id, _mode: mode === "dictation" ? "typing" : isQcm ? `${mode}_${reverse ? "fr_de" : "de_fr"}` : mode, _correct: correct };
     if (noun) args._noun_forms = [forms[0] ?? "", forms[1] ?? ""];
+    if (mode === "typing" || mode === "dictation") {
+      args._input_kind = verb ? "guided_verb" : mode === "dictation" ? "dictation" : "written";
+      if (verb) args._verb_forms = [forms[0] ?? "", forms[1] ?? "", forms[2] ?? ""];
+    }
     if (alternatives) args._alternatives = alternatives;
     if (homeworkId && (!homeworkWords || homeworkWords.includes(word.id))) args._homework = homeworkId;
     if (given) args._given = given;
@@ -334,7 +339,7 @@ export function ReviewSession({ items, pool, title, notice, onQuit, endActions, 
       )}
       {mode === "typing" && verb && (
         <form onSubmit={(e) => { e.preventDefault(); if (answered !== null) return next();
-          const res = checkVerbForms(forms, verb);
+          const res = validateWrittenInput(word.german, "", "guided_verb", forms);
           setFormsOk(res.ok);
           const given = forms.map((f) => f.trim()).join(", ");
           if (res.verdict === "correct") return void answer(true, given);
@@ -407,7 +412,7 @@ export function ReviewSession({ items, pool, title, notice, onQuit, endActions, 
       )}
       {((mode === "typing" && !verb && !noun) || mode === "dictation") && (
         <form onSubmit={(e) => { e.preventDefault(); if (answered !== null) return next();
-          if (isWrittenCorrect(typed, word.german)) return void answer(true, typed);
+          if (validateWrittenInput(word.german, typed, mode === "dictation" ? "dictation" : "written").correct) return void answer(true, typed);
           if (!secondTry && isNearMiss(typed, word.german)) { setSecondTry(true); return; }
           answer(false, typed); }} className="space-y-2">
           <Input autoFocus autoCapitalize="off" autoCorrect="off" spellCheck={false} disabled={answered !== null}

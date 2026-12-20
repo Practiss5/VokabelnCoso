@@ -52,6 +52,34 @@ describe("mixed homework session retries", () => {
     expect(input._correct).toBe(true);
     expect(validateAnswer(word, input).correct).toBe(true);
   });
+  it.each([
+    ["guided", ["fahren", "fährt", "ist gefahren"], true],
+    ["guided", ["fahren er fährt ist gefahren", "", ""], false],
+    ["guided", ["fahren", "er fährt", "hat gefahren"], false],
+    ["dictation", ["fahren, fährt, ist gefahren"], true],
+    ["dictation", ["fahren er fährt ist gefahren"], true],
+    ["dictation", ["fahren er fährt"], false],
+    ["dictation", ["fahren ist gefahren er fährt"], false],
+  ] as const)("keeps %s feedback and saved writing verdict identical: %j", async (kind, values, correct) => {
+    const word = { id: "11111111-1111-4111-8111-111111111111", german: "fahren, er fährt, ist gefahren", french: "aller" };
+    render(<QueryClientProvider client={new QueryClient()}><ReviewSession title="Verbes" pool={[word]}
+      items={[{ word, mode: kind === "guided" ? "typing" : "dictation" }]} onQuit={() => {}} /></QueryClientProvider>);
+    if (kind === "guided") {
+      for (const [i, label] of ["Infinitif", "er / sie / es …", "Parfait (hat / ist …)"].entries()) {
+        fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value: values[i] ?? "" } });
+      }
+    } else fireEvent.change(screen.getByRole("textbox"), { target: { value: values[0] } });
+    fireEvent.click(screen.getByRole("button", { name: "Valider" }));
+    if (!mocks.send.mock.calls.length) fireEvent.click(screen.getByRole("button", { name: "Valider" }));
+    await waitFor(() => expect(mocks.send).toHaveBeenCalledTimes(1));
+    const input = answerSchema.parse(mocks.send.mock.calls[0]?.[0]);
+    expect(input._input_kind).toBe(kind === "guided" ? "guided_verb" : "dictation");
+    expect(input._mode).toBe("typing");
+    expect(input._correct).toBe(correct);
+    expect(validateAnswer(word, input).correct).toBe(correct);
+    if (correct) expect(screen.queryByText(/Bonne réponse/)).toBeNull();
+    else expect(screen.getByText(/Bonne réponse/)).toBeTruthy();
+  });
   it("records a second attempt for each missed direction of the same word", async () => {
     const word = { id: "a", german: "das Haus", french: "la maison" };
     const other = { id: "b", german: "der Hund", french: "le chien" };

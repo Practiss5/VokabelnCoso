@@ -11,11 +11,25 @@ export const answerSchema = z.object({
   _error: z.string().max(30).optional(),
   _homework: z.uuid().optional(),
   _noun_forms: z.tuple([z.string().max(500), z.string().max(500)]).optional(),
+  _input_kind: z.enum(["guided_verb", "dictation", "written"]).optional(),
+  _verb_forms: z.tuple([z.string().max(500), z.string().max(500), z.string().max(500)]).optional(),
 });
+
+/** Shared immediate/server verdict. Missing kind preserves previously queued answers. */
+export function validateWrittenInput(german: string, given: string, kind?: "guided_verb" | "dictation" | "written", fields?: string[]) {
+  const verb = verbForms(german);
+  if (kind === "guided_verb") {
+    const result = verb ? checkVerbForms(fields ?? [], verb) : { ok: [false, false, false], verdict: "wrong" as const };
+    return { ...result, correct: result.verdict === "correct" };
+  }
+  const correct = isWrittenCorrect(given, german) || (verb !== null && checkVerbForms(given.split(","), verb).verdict === "correct");
+  return { correct, ok: [correct], verdict: correct ? "correct" as const : "wrong" as const };
+}
 
 export function validateAnswer(word: Word, input: z.infer<typeof answerSchema>, requirePlural = false) {
   const noun = requirePlural && input._mode === "typing" ? nounPluralForms(word.german) : null;
-  const given = noun && input._noun_forms ? input._noun_forms.map((v) => v.trim()).join(", ") : input._given ?? "";
+  const given = input._input_kind === "guided_verb" && input._verb_forms ? input._verb_forms.map((v) => v.trim()).join(", ")
+    : noun && input._noun_forms ? input._noun_forms.map((v) => v.trim()).join(", ") : input._given ?? "";
   let correct: boolean;
   if (input._mode === "flashcard") {
     // Flashcards are explicitly self-assessed. Changing this exercise requires approval.
@@ -32,10 +46,7 @@ export function validateAnswer(word: Word, input: z.infer<typeof answerSchema>, 
   } else if (noun) {
     correct = checkNounForms(input._noun_forms ?? ["", ""], noun).every(Boolean);
   } else {
-    const forms = verbForms(word.german);
-    // Dictation shares the typing skill, but submits the full spoken text in one box.
-    // Accept that text without audible separators, while preserving guided verb answers.
-    correct = isWrittenCorrect(given, word.german) || (forms !== null && checkVerbForms(given.split(","), forms).verdict === "correct");
+    correct = validateWrittenInput(word.german, given, input._input_kind, input._verb_forms).correct;
   }
   const error = correct ? null : input._mode === "context" ? "context" : /^(choice|listen)/.test(input._mode) ? "translation" : diagnoseAnswer(input._mode === "speaking" ? cleanSpoken(given) : given, word.german) ?? "unknown";
   return { correct, error, given };
