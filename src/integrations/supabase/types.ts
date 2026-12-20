@@ -1056,6 +1056,7 @@ export type Database = {
           outfit: Json
         }[]
       }
+      class_statistics_summary: { Args: { _class: string }; Returns: Json }
       copy_folder: { Args: { _code: string }; Returns: string }
       copy_school_list: { Args: { _list: string }; Returns: string }
       decide_teacher_request: {

@@ -6,10 +6,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/AppShell";
 import { TeacherOnly } from "@/components/TeacherOnly";
 import { Button } from "@/components/ui/button";
-import { ERROR_LABELS, isMastered } from "@/lib/vocab";
+import { ERROR_LABELS } from "@/lib/vocab";
 import { TeacherHomework } from "@/components/Homework";
 import { StudentCodes } from "@/components/StudentCodes";
-import { fetchAllReviews } from "@/lib/fetch-all";
+import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
 import { formatDuration } from "@/lib/study-time";
 import { compareStudentLabels } from "@/lib/utils";
 import { useState } from "react";
@@ -29,46 +29,41 @@ function ClassPage() {
   const { classId } = Route.useParams();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const { data } = useQuery({
+  const [studentsOpen, setStudentsOpen] = useState(false);
+  const { data, error, refetch } = useQuery({
     queryKey: ["class", classId],
+    staleTime: 30_000,
     queryFn: async () => {
-      const cls = await supabase.from("classes").select("id, name, join_code, duels_enabled").eq("id", classId).single();
-      if (cls.error) throw cls.error;
-      const students = (await supabase.from("profiles").select("id, full_name").eq("class_id", classId).order("full_name")).data ?? [];
-      const ids = students.map((s) => s.id);
-      const [reviews, progress, lists, codes, hws] = await Promise.all([
-        ids.length ? fetchAllReviews((from, to) => supabase.from("reviews").select("student_id, word_id, correct, created_at, error_type, words(german, french)").in("student_id", ids).order("created_at").order("id").range(from, to)).then((data) => ({ data })) : Promise.resolve({ data: [] }),
-        ids.length ? fetchAllReviews((from, to) => supabase.from("skill_progress").select("student_id, word_id, skill, step").in("student_id", ids).order("student_id").order("word_id").order("skill").range(from, to)).then((data) => ({ data })) : Promise.resolve({ data: [] }),
+      const [cls, students, lists, codes] = await Promise.all([
+        supabase.from("classes").select("id, name, join_code, duels_enabled").eq("id", classId).single(),
+        supabase.from("profiles").select("id, full_name").eq("class_id", classId).order("id"),
         supabase.from("list_assignments").select("vocab_lists(id, title)").eq("class_id", classId),
         supabase.from("student_codes").select("student_id, label").eq("class_id", classId),
-        supabase.from("homeworks").select("id, list_id").eq("class_id", classId),
       ]);
-      const hwList = new Map((hws.data ?? []).map((h) => [h.id, h.list_id]));
-      // All learning time (free practice, games, duels, class quiz, homework), per list.
-      const study = ids.length ? ((await (supabase.from as unknown as (t: string) => { select: (c: string) => { in: (k: string, v: string[]) => Promise<{ data: { student_id: string; list_id: string; seconds: number }[] | null }> } })("study_time").select("student_id, list_id, seconds").in("student_id", ids)).data ?? []) : [];
-      const labelByStudent = new Map((codes.data ?? []).filter((c) => c.student_id).map((c) => [c.student_id as string, c.label]));
-      const rows = students.map((s) => {
-        const r = (reviews.data ?? []).filter((x) => x.student_id === s.id);
-        const p = (progress.data ?? []).filter((x) => x.student_id === s.id);
-        const correct = r.filter((x) => x.correct).length;
-        const last = r.reduce<string | null>((m, x) => (!m || x.created_at > m ? x.created_at : m), null);
-        return { ...s, label: labelByStudent.get(s.id) ?? "", total: r.length, rate: r.length ? Math.round((correct / r.length) * 100) : null, mastered: [...new Set(p.map((x) => x.word_id))].filter((id) => isMastered(p.filter((x) => x.word_id === id))).length, seen: new Set(p.map((x) => x.word_id)).size, last,
-          time: study.filter((t) => t.student_id === s.id).map((t) => ({ list: t.list_id, seconds: t.seconds })) };
-      }).sort((a, b) => compareStudentLabels(a.label || a.full_name || "", b.label || b.full_name || ""));
-      // Hardest words for the class: most errors, then lowest success rate.
-      const byWord = new Map<string, { german: string; french: string; ok: number; ko: number; students: Set<string>; errs: Record<string, number> }>();
-      for (const r of reviews.data ?? []) {
-        const w = (r as { words?: { german: string; french: string } | null }).words;
-        if (!w) continue;
-        const e = byWord.get(r.word_id) ?? { ...w, ok: 0, ko: 0, students: new Set<string>(), errs: {} };
-        if (r.correct) e.ok++; else { e.ko++; e.students.add(r.student_id); if (r.error_type) e.errs[r.error_type] = (e.errs[r.error_type] ?? 0) + 1; }
-        byWord.set(r.word_id, e);
-      }
-      const hard = [...byWord.values()].filter((w) => w.ko > 0)
-        .sort((a, b) => b.ko - a.ko || a.ok / (a.ok + a.ko) - b.ok / (b.ok + b.ko)).slice(0, 10);
-      return { cls: cls.data, rows, hard, lists: (lists.data ?? []).map((l) => l.vocab_lists).filter(Boolean) as { id: string; title: string }[] };
+      for (const result of [cls, students, lists, codes]) if (result.error) throw result.error;
+      if (!cls.data) throw new Error("Classe introuvable");
+      const labels = new Map((codes.data ?? []).map(c => [c.student_id, c.label]));
+      const rows = (students.data ?? []).map(s => ({ ...s, label: labels.get(s.id) ?? "" }))
+        .sort((a, b) => compareStudentLabels(a.label || a.full_name || "", b.label || b.full_name || ""));
+      return { cls: cls.data, rows, lists: (lists.data ?? []).flatMap(l => l.vocab_lists ? [l.vocab_lists] : []) };
     },
   });
+
+  const stats = useQuery({
+    queryKey: ["class", classId, "statistics"],
+    enabled: !!data && studentsOpen,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const result = await supabase.rpc("class_statistics_summary", { _class: classId });
+      if (result.error) throw result.error;
+      return result.data as unknown as {
+        rows: { id: string; total: number; rate: number | null; seen: number; mastered: number; last: string | null; time: { list: string; seconds: number }[] }[];
+        hard: { id: string; german: string; french: string; ok: number; ko: number; students: number; errs: Record<string, number> }[];
+      };
+    },
+  });
+  const statisticsByStudent = new Map(stats.data?.rows.map(r => [r.id, r]));
+  const rows = data?.rows.map(r => ({ ...r, ...(statisticsByStudent.get(r.id) ?? { total: 0, rate: null, seen: 0, mastered: 0, last: null, time: [] }) })) ?? [];
 
   async function remove() {
     if (!confirm("Supprimer cette classe ? Les élèves ne seront plus rattachés.")) return;
@@ -97,7 +92,8 @@ function ClassPage() {
   }
 
   const [timeList, setTimeList] = useState("");
-  if (!data) return <p>Chargement…</p>;
+  if (error && !data) return <div role="alert"><p>Impossible de charger la classe. Réessayez sans quitter la page.</p><Button onClick={() => void refetch()}>Réessayer</Button></div>;
+  if (!data) return <p role="status">Chargement de la classe…</p>;
   return (
     <div className="space-y-6">
       <Link to="/enseignant" className="text-sm underline">← Retour</Link>
@@ -119,7 +115,15 @@ function ClassPage() {
         Listes attribuées : {data.lists.length ? data.lists.map((l) => l.title).join(", ") : "aucune"}
       </p>
       <TeacherHomework classId={classId} students={data.rows.map((r) => ({ id: r.id, full_name: r.label || r.full_name }))} />
-      <section className="word-card overflow-x-auto p-0">
+      <Collapsible open={studentsOpen} onOpenChange={setStudentsOpen} className="word-card p-0">
+        <CollapsibleTrigger className="flex min-h-12 w-full items-center justify-between gap-3 rounded-lg p-4 text-left font-semibold focus-visible:outline-2 focus-visible:outline-ring">
+          <span>📊 Suivi détaillé des élèves ({data.rows.length})</span><span aria-hidden="true">{studentsOpen ? "▴" : "▾"}</span>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          {stats.error && <div role="alert" className="p-4"><p>Impossible de charger le suivi. Les devoirs restent accessibles.</p><Button onClick={() => void stats.refetch()}>Réessayer le suivi</Button></div>}
+          {!stats.data && !stats.error && <p role="status" className="p-4">Chargement du suivi…</p>}
+          {stats.data && <>
+      <section className="overflow-x-auto p-0">
         <label className="flex flex-wrap items-center gap-2 p-3 text-sm">Temps passé sur
           <select value={timeList} onChange={(e) => setTimeList(e.target.value)} className="h-9 rounded-md border border-input bg-background px-2">
             <option value="">Tous les chapitres</option>
@@ -131,7 +135,7 @@ function ClassPage() {
             <tr><th className="p-3">Élève</th><th className="p-3">Réponses</th><th className="p-3">Réussite</th><th className="p-3">Mots vus</th><th className="p-3">Maîtrisés</th><th className="p-3">Temps</th><th className="p-3">Dernière révision</th></tr>
           </thead>
           <tbody className="divide-y">
-            {data.rows.map((r) => (
+            {rows.map((r) => (
               <tr key={r.id}>
                 <td className="p-3 font-medium">{r.label || r.full_name || "—"}</td>
                 <td className="p-3">{r.total}</td>
@@ -153,22 +157,25 @@ function ClassPage() {
             <tr><th className="p-3">Mot</th><th className="p-3">Erreurs</th><th className="p-3">Réussite</th><th className="p-3">Élèves en difficulté</th><th className="p-3">Erreur la plus fréquente</th></tr>
           </thead>
           <tbody className="divide-y">
-            {data.hard.map((w) => {
+            {stats.data.hard.map((w) => {
               const top = Object.entries(w.errs).sort((a, b) => b[1] - a[1])[0];
               return (
-                <tr key={w.german + w.french}>
+                <tr key={w.id}>
                   <td className="p-3"><b><GermanWord text={w.german} /></b> <span className="text-muted-foreground">— {w.french}</span></td>
                   <td className="p-3">{w.ko}</td>
                   <td className="p-3">{Math.round((w.ok / (w.ok + w.ko)) * 100)} %</td>
-                  <td className="p-3">{w.students.size}</td>
+                  <td className="p-3">{w.students}</td>
                   <td className="p-3">{top ? ERROR_LABELS[top[0]] ?? top[0] : "—"}</td>
                 </tr>
               );
             })}
-            {data.hard.length === 0 && <tr><td colSpan={5} className="p-4 text-muted-foreground">Pas encore d'erreurs enregistrées.</td></tr>}
+            {stats.data.hard.length === 0 && <tr><td colSpan={5} className="p-4 text-muted-foreground">Pas encore d'erreurs enregistrées.</td></tr>}
           </tbody>
         </table>
       </section>
+          </>}
+        </CollapsibleContent>
+      </Collapsible>
     </div>
   );
 }

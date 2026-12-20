@@ -60,20 +60,24 @@ export function TeacherHomework({ classId, students }: { classId: string; studen
   // Other classes that get the same homework, each with its own deadline (class id → local date).
   const [others, setOthers] = useState<Map<string, string>>(new Map());
   const [showArchived, setShowArchived] = useState(false);
-  const { data } = useQuery({
+  const { data, error: loadError, refetch } = useQuery({
     queryKey: ["homeworks", classId],
+    staleTime: 30_000,
     queryFn: async () => {
-      const { data: u } = await supabase.auth.getUser();
+      const { data: u, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!u.user) throw new Error("Connexion requise");
       const [hw, lists, classes] = await Promise.all([
         supabase.from("homeworks").select(HW_SELECT).eq("class_id", classId).order("due_at", { ascending: false }),
         supabase.from("vocab_lists").select("id, title").eq("teacher_id", u.user!.id).order("title"),
         supabase.from("classes").select("id, name").eq("teacher_id", u.user!.id).order("name"),
       ]);
+      for (const result of [hw, lists, classes]) if (result.error) throw result.error;
       const ids = students.map((s) => s.id);
       const oldest = (hw.data ?? []).reduce<string | null>((m, h) => { const c = (h as { created_at: string }).created_at; return !m || c < m ? c : m; }, null);
       const rev = ids.length && oldest ? await fetchAllReviews((from, to) => supabase.from("reviews").select("student_id, word_id, created_at, mode, correct, homework_id").in("student_id", ids).gte("created_at", oldest).order("created_at").order("id").range(from, to)) : [];
       const hwIds = (hw.data ?? []).map((h) => (h as { id: string }).id);
-      const times = hwIds.length ? (await supabase.from("homework_time").select("homework_id, student_id, seconds").in("homework_id", hwIds)).data ?? [] : [];
+      const times = hwIds.length ? await fetchAllReviews((from, to) => supabase.from("homework_time").select("homework_id, student_id, seconds").in("homework_id", hwIds).order("homework_id").order("student_id").range(from, to)) : [];
       const time = new Map(times.map((t) => [`${t.homework_id}:${t.student_id}`, t.seconds]));
       return { hw: (hw.data ?? []) as unknown as Hw[], lists: lists.data ?? [], classes: classes.data ?? [], rev, time };
     },
@@ -157,6 +161,8 @@ export function TeacherHomework({ classId, students }: { classId: string; studen
   return (
     <section className="word-card space-y-4 p-4">
       <h2 className="text-xl font-bold">📅 Devoirs</h2>
+      {loadError && <div role="alert"><p>Impossible de charger les devoirs. Réessayez sans quitter la classe.</p><Button onClick={() => void refetch()}>Réessayer les devoirs</Button></div>}
+      {!data && !loadError && <p role="status">Chargement des devoirs…</p>}
       <form onSubmit={create} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm">Liste à réviser
