@@ -36,6 +36,17 @@ describe("homework answer saving", () => {
     expect(mocks.save.mock.calls[0]?.[1]._homework).toBe("late-homework");
     expect(mocks.from).not.toHaveBeenCalled();
   });
+  it.each([
+    ["guided_verb", ["fahren", "fährt", "ist gefahren"], "wrong", true],
+    ["guided_verb", ["fahren er fährt ist gefahren", "", ""], "fahren er fährt ist gefahren", false],
+    ["dictation", undefined, "fahren, fährt, ist gefahren", true],
+    ["dictation", undefined, "fahren er fährt", false],
+  ] as const)("records the verified %s verdict, not the claimed correctness", async (kind, fields, given, correct) => {
+    const ctx = context();
+    ctx.supabase.from = vi.fn(() => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { ...word, german: "fahren, er fährt, ist gefahren" } }) }) }) })) as never;
+    await run({ data: { _word: "word", _mode: "typing", _input_kind: kind, ...(fields ? { _verb_forms: fields } : {}), _given: given, _correct: !correct }, context: ctx });
+    expect(mocks.save).toHaveBeenCalledWith("record_verified_answer", expect.objectContaining({ _mode: "typing", _correct: correct }));
+  });
   it("requires the plural only when the homework asks for it and selects the word", async () => {
     const plural = { list_id: "list", word_ids: ["word"], requirements: { typing: 0.6, require_plural: true }, archived_at: null };
     const pluralWord = { ...word, german: "das Haus, ”-er" };
