@@ -2,7 +2,50 @@ import { checkVerbForms, cleanSpoken, diagnoseAnswer, isSpokenCorrect, isWritten
 import { z } from "zod";
 import { checkNounForms, nounPluralForms } from "@/lib/noun-plural";
 
+/** Version of the answer format sent by this app; payloads without `_v` come from version 1. */
+export const ANSWER_FORMAT = 2;
+
+const text = (v: unknown, max: number) => typeof v === "string" ? v.slice(0, max) : typeof v === "number" ? String(v) : undefined;
+const formFields = (v: unknown, n: number) => Array.isArray(v) && v.length >= n && v.slice(0, n).every((x) => typeof x === "string")
+  ? (v.slice(0, n) as string[]).map((x) => x.slice(0, 500)) : undefined;
+
+/**
+ * Brings an answer stored by an earlier version of the app (offline queue, cached tab) to the
+ * current format before it is validated, so that an update never discards a kept answer.
+ * When the format changes, add the conversion here and raise ANSWER_FORMAT.
+ */
+export function upgradeAnswerPayload(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+  let src = raw as Record<string, unknown>;
+  // A whole queue entry sent by a tab that predates the versioned queue.
+  if (src["_word"] === undefined && src["args"] && typeof src["args"] === "object") src = src["args"] as Record<string, unknown>;
+  const out: Record<string, unknown> = { _v: typeof src["_v"] === "number" ? src["_v"] : 1, _word: src["_word"] };
+  let mode = src["_mode"];
+  let kind = src["_input_kind"];
+  if (kind !== "guided_verb" && kind !== "dictation" && kind !== "written") kind = undefined;
+  // Mode names used before the directions and the dictation kind existed.
+  if (mode === "dictation") { mode = "typing"; kind ??= "dictation"; }
+  else if (mode === "listen") mode = "listen_de_fr";
+  out["_mode"] = mode;
+  if (typeof src["_correct"] === "boolean") out["_correct"] = src["_correct"];
+  const given = text(src["_given"], 2000);
+  if (given !== undefined) out["_given"] = given;
+  const error = text(src["_error"], 30);
+  if (error !== undefined) out["_error"] = error;
+  if (Array.isArray(src["_alternatives"])) out["_alternatives"] = src["_alternatives"].filter((x): x is string => typeof x === "string").slice(0, 10).map((x) => x.slice(0, 500));
+  // An unreadable homework reference must not lose the answer: it still counts for personal progress.
+  if (z.uuid().safeParse(src["_homework"]).success) out["_homework"] = src["_homework"];
+  const noun = formFields(src["_noun_forms"], 2);
+  if (noun) out["_noun_forms"] = noun;
+  const verb = formFields(src["_verb_forms"], 3);
+  if (verb) out["_verb_forms"] = verb;
+  else if (kind === "guided_verb") kind = undefined;
+  if (kind) out["_input_kind"] = kind;
+  return out;
+}
+
 export const answerSchema = z.object({
+  _v: z.number().int().min(1).max(999).optional(),
   _word: z.uuid(),
   _mode: z.enum(["flashcard", "choice", "choice_de_fr", "choice_fr_de", "listen_de_fr", "listen_fr_de", "typing", "context", "speaking"]),
   _correct: z.boolean().optional(), // Legacy queue compatibility; objective modes never trust it.

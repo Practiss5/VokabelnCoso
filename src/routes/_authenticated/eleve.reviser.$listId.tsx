@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { meQuery } from "@/lib/session";
 import { buildHomeworkPractice, homeworkStatus, nextHomeworkMode, hasCloze, hwSession, orderQueue, type HwRequirements, type DailyMode, type Word } from "@/lib/vocab";
 import { fetchAllReviews } from "@/lib/fetch-all";
-import { flushAnswers, pendingCount } from "@/lib/answer-queue";
+import { flushAnswers, pendingCount, unsentCount } from "@/lib/answer-queue";
 import { ReviewSession, type SessionItem } from "@/components/ReviewSession";
 import { MatchGame } from "@/components/MatchGame";
 import { WortTetris } from "@/components/WortTetris";
@@ -212,11 +212,11 @@ function HomeworkEndActions({ studentId, homeworkId, sessionNumber, hw, words, o
     staleTime: 0, gcTime: 0, refetchOnMount: "always", refetchInterval: 15000,
     queryFn: async () => {
       await flushAnswers();
-      if (pendingCount(studentId)) return { pending: true, next: null, done: false, parts: [] };
+      if (pendingCount(studentId)) return { pending: true, next: null, done: false, parts: [], unsent: 0 };
       const reviews = await fetchAllReviews((from, to) => supabase.from("reviews").select("word_id, created_at, mode, correct, homework_id")
         .eq("student_id", studentId).gte("created_at", hw.created_at).order("created_at").order("id").range(from, to));
       const status = homeworkStatus(words.map((w) => w.id), reviews, hw.created_at, hw.due_at, hw.req, homeworkId, hw.coverage);
-      return { pending: false, next: nextHomeworkMode(status.parts), done: status.done, parts: status.parts };
+      return { pending: false, next: nextHomeworkMode(status.parts), done: status.done, parts: status.parts, unsent: unsentCount(studentId) };
     },
   });
   return <>
@@ -232,6 +232,7 @@ function HomeworkEndActions({ studentId, homeworkId, sessionNumber, hw, words, o
         } finally { setOpening(false); }
       }}>{isPending ? "Vérification du devoir…" : data?.pending ? "Réponses en attente de connexion" : `Étape obligatoire suivante : ${ALL_MODES.find((m) => m.id === data?.next)?.title ?? "exercice"} →`}</Button>}
     {error && <p className="text-sm text-destructive">Progression indisponible. Réessaie avec le bouton Continuer.</p>}
+    {!!data?.unsent && <p role="status" className="text-sm text-destructive">⚠️ {data.unsent} réponse{data.unsent > 1 ? "s gardées" : " gardée"} sur cet appareil {data.unsent > 1 ? "ne sont" : "n’est"} pas encore enregistrée{data.unsent > 1 ? "s" : ""}. Recharge la page pour {data.unsent > 1 ? "les" : "la"} renvoyer.</p>}
     <Button variant="outline" onClick={onChoose}>Choisir un autre mode</Button>
   </>;
 }

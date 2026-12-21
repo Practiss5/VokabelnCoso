@@ -1,10 +1,18 @@
 import { supabase } from "@/integrations/supabase/client";
+import { ANSWER_FORMAT } from "@/lib/answer-validation";
 import { submitAnswer } from "@/lib/answers.functions";
 
 /** Answers that could not reach the server (Wi-Fi cut) wait here, one queue per student, and are re-sent later. */
 export const QUEUE_KEY = "vokabeln:pending-answers";
-export type AnswerArgs = { _word: string; _mode: string; _correct: boolean; _given?: string; _error?: string; _alternatives?: string[]; _homework?: string; _noun_forms?: [string, string]; _input_kind?: "guided_verb" | "dictation" | "written"; _verb_forms?: [string, string, string] };
-type Rpc = (args: AnswerArgs) => Promise<{ error: { message: string } | null }>;
+/** Answers the server kept failing on, set aside so they do not block the others; retried at each app start. */
+export const UNSENT_KEY = "vokabeln:unsent-answers";
+export type AnswerArgs = { _v?: number; _word: string; _mode: string; _correct: boolean; _given?: string; _error?: string; _alternatives?: string[]; _homework?: string; _noun_forms?: [string, string]; _input_kind?: "guided_verb" | "dictation" | "written"; _verb_forms?: [string, string, string] };
+/** `refused: true` = the server's definitive answer; any other failure is worth another try. */
+type Rpc = (args: AnswerArgs) => Promise<{ error: { message: string; refused?: boolean } | null }>;
+type Stored = { v: number; at: number; tries: number; args: AnswerArgs };
+
+const MAX_TRIES = 8;
+const MAX_AGE_MS = 30 * 24 * 3600 * 1000;
 
 const defaultRpc: Rpc = async (args) => {
   return submitAnswer({ data: args });
@@ -15,7 +23,7 @@ async function sessionUser(): Promise<string | null> {
   try { return (await supabase.auth.getSession()).data.session?.user.id ?? null; } catch { return null; }
 }
 
-/** Network failures (not server refusals) are worth retrying. */
+/** Network failures: retried without counting against the answer. */
 export function isNetworkError(msg: string): boolean {
   return /fetch|network|load failed|timeout|offline/i.test(msg);
 }
@@ -25,30 +33,54 @@ function isAuthError(msg: string): boolean {
 }
 
 const keyOf = (user: string) => `${QUEUE_KEY}:${user}`;
-function read(user: string): AnswerArgs[] {
-  try { return JSON.parse(localStorage.getItem(keyOf(user)) ?? "[]"); } catch { return []; }
+const unsentKeyOf = (user: string) => `${UNSENT_KEY}:${user}`;
+/** Reads a stored list; entries saved by earlier versions (bare answers) are wrapped, never dropped. */
+function read(key: string): Stored[] {
+  let raw: unknown;
+  try { raw = JSON.parse(localStorage.getItem(key) ?? "[]"); } catch { return []; }
+  if (!Array.isArray(raw)) return [];
+  const out: Stored[] = [];
+  for (const e of raw as unknown[]) {
+    if (!e || typeof e !== "object") continue;
+    const o = e as Record<string, unknown>;
+    if (o["args"] && typeof o["args"] === "object") {
+      out.push({ v: typeof o["v"] === "number" ? o["v"] : 1, at: typeof o["at"] === "number" ? o["at"] : Date.now(), tries: typeof o["tries"] === "number" ? o["tries"] : 0, args: o["args"] as AnswerArgs });
+    } else out.push({ v: 1, at: Date.now(), tries: 0, args: e as AnswerArgs });
+  }
+  return out;
 }
-function write(user: string, q: AnswerArgs[]) {
-  if (q.length) localStorage.setItem(keyOf(user), JSON.stringify(q.slice(-500)));
-  else localStorage.removeItem(keyOf(user));
+function write(key: string, q: Stored[]) {
+  if (q.length) localStorage.setItem(key, JSON.stringify(q.slice(-500)));
+  else localStorage.removeItem(key);
 }
-export function pendingCount(user: string) { return typeof localStorage === "undefined" ? 0 : read(user).length; }
+/** Answers still waiting to be sent. */
+export function pendingCount(user: string) { return typeof localStorage === "undefined" ? 0 : read(keyOf(user)).length; }
+/** Answers set aside after repeated failures: kept on the device, not yet saved on the account. */
+export function unsentCount(user: string) { return typeof localStorage === "undefined" ? 0 : read(unsentKeyOf(user)).length; }
 
-/** "ok" = saved, "queued" = kept locally for later, "error" = refused by the server. */
+/** Puts set-aside answers back in front of the queue (after a reload or an update of the app). */
+export function retryUnsent(user: string): number {
+  if (typeof localStorage === "undefined") return 0;
+  const back = read(unsentKeyOf(user)).filter((e) => Date.now() - e.at < MAX_AGE_MS).map((e) => ({ ...e, tries: 0 }));
+  write(unsentKeyOf(user), []);
+  if (back.length) write(keyOf(user), [...back, ...read(keyOf(user))]);
+  return back.length;
+}
+
+/** "ok" = saved, "queued" = kept locally for later, "error" = definitively refused by the server. */
 export async function sendAnswer(args: AnswerArgs, rpc: Rpc = defaultRpc, user?: string | null): Promise<"ok" | "queued" | { error: string }> {
   const uid = user === undefined ? await sessionUser() : user;
   if (!uid) return { error: "Session expirée : reconnecte-toi." };
+  const stamped: AnswerArgs = { ...args, _v: ANSWER_FORMAT };
   const offline = typeof navigator !== "undefined" && navigator.onLine === false;
   if (!offline) {
     try {
-      const { error } = await rpc(args);
+      const { error } = await rpc(stamped);
       if (!error) { void flushAnswers(rpc, uid); return "ok"; }
-      if (!isNetworkError(error.message)) return { error: error.message };
-    } catch (e) {
-      if (!isNetworkError(String((e as Error)?.message ?? e))) return { error: String(e) };
-    }
+      if (error.refused) return { error: error.message };
+    } catch { /* unreachable or outdated server: keep the answer */ }
   }
-  write(uid, [...read(uid), args]);
+  write(keyOf(uid), [...read(keyOf(uid)), { v: ANSWER_FORMAT, at: Date.now(), tries: 0, args: stamped }]);
   return "queued";
 }
 
@@ -61,13 +93,21 @@ export async function flushAnswers(rpc: Rpc = defaultRpc, user?: string | null):
   flushing = true;
   let sent = 0;
   try {
-    let q = read(uid);
-    while (q.length) {
-      let res: { error: { message: string } | null };
-      try { res = await rpc(q[0]!); } catch (e) { res = { error: { message: String((e as Error)?.message ?? e) } }; }
-      if (res.error && (isNetworkError(res.error.message) || isAuthError(res.error.message))) break;
-      q = q.slice(1); write(uid, q);
-      if (!res.error) sent++;
+    for (;;) {
+      const head = read(keyOf(uid))[0];
+      if (!head) break;
+      let res: Awaited<ReturnType<Rpc>>;
+      try { res = await rpc(head.args); } catch (e) { res = { error: { message: String((e as Error)?.message ?? e) } }; }
+      const err = res.error;
+      // Answers given during the call were appended behind the head: re-read before rewriting.
+      const rest = read(keyOf(uid)).slice(1);
+      if (err && !err.refused) {
+        if (isNetworkError(err.message) || isAuthError(err.message)) break;
+        if (head.tries + 1 < MAX_TRIES) { write(keyOf(uid), [{ ...head, tries: head.tries + 1 }, ...rest]); break; }
+        write(unsentKeyOf(uid), [...read(unsentKeyOf(uid)), head]);
+      }
+      write(keyOf(uid), rest);
+      if (!err) sent++;
     }
   } finally { flushing = false; }
   return sent;
@@ -79,5 +119,5 @@ export function startAnswerSync() {
   started = true;
   window.addEventListener("online", () => void flushAnswers());
   setInterval(() => void flushAnswers(), 15000);
-  void flushAnswers();
+  void sessionUser().then((uid) => { if (uid) retryUnsent(uid); return flushAnswers(); });
 }
