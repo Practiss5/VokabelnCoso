@@ -5,7 +5,7 @@ import { TeacherOnly } from "@/components/TeacherOnly";
 import { Button } from "@/components/ui/button";
 import { fetchAllReviews } from "@/lib/fetch-all";
 import { formatDuration } from "@/lib/study-time";
-import { studentReport, type ReportHw } from "@/lib/report";
+import { studentHomeworkReport, type ReportHw } from "@/lib/report";
 
 export const Route = createFileRoute("/_authenticated/enseignant/bilan/$classId")({
   validateSearch: (s: Record<string, unknown>): { eleve?: string } => (typeof s['eleve'] === "string" ? { eleve: s['eleve'] } : {}),
@@ -35,7 +35,7 @@ function Bilan() {
       const rows = students.map((s) => ({
         id: s.id,
         name: label.get(s.id) || s.full_name || "Élève",
-        r: studentReport(hws.filter((h) => !h.student_ids || h.student_ids.includes(s.id)), listWords, reviews.filter((x) => x.student_id === s.id), new Map(times.filter((t) => t.student_id === s.id).map((t) => [t.homework_id, t.seconds]))),
+        r: studentHomeworkReport(s.id, hws, listWords, reviews.filter((x) => x.student_id === s.id), new Map(times.filter((t) => t.student_id === s.id).map((t) => [t.homework_id, t.seconds]))),
       }));
       return { className: cls.data?.name ?? "", rows, titles: new Map(hws.map((h) => [h.id, h.vocab_lists?.title ?? "Liste"])) };
     },

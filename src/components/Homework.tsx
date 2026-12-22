@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { myDuelsQuery, pendingDuels } from "@/lib/duels";
 import { HomeworkDirectionProgress } from "@/components/HomeworkDirectionProgress";
 import { Checkbox } from "@/components/ui/checkbox";
+import { homeworksForStudent } from "@/lib/homework-targets";
 
 const fmt = (d: string) => new Date(d).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 /** Copy of a homework for another class: same list, words, instructions and thresholds, untouched. */
@@ -348,7 +349,7 @@ export function myHomeworksQuery(studentId: string, classId: string) {
     queryKey: ["my-homeworks", classId, studentId],
     queryFn: async () => {
       const since = new Date(Date.now() - 2 * 86400000).toISOString();
-      const hw = ((await supabase.from("homeworks").select(HW_SELECT).eq("class_id", classId).is("archived_at", null).gte("due_at", since).order("due_at")).data ?? []) as unknown as Hw[];
+      const hw = homeworksForStudent(((await supabase.from("homeworks").select(HW_SELECT).eq("class_id", classId).is("archived_at", null).gte("due_at", since).order("due_at")).data ?? []) as unknown as Hw[], studentId);
       const oldest = hw.reduce<string | null>((m, h) => (!m || h.created_at < m ? h.created_at : m), null);
       const rev = oldest ? await fetchAllReviews((from, to) => supabase.from("reviews").select("word_id, created_at, mode, correct, homework_id").eq("student_id", studentId).gte("created_at", oldest).order("created_at").order("id").range(from, to)) : [];
       return hw.map((h) => {
@@ -503,7 +504,7 @@ export function StudentBadges({ studentId, classId }: { studentId: string; class
       ]);
       const germanById = new Map<string, string>();
       for (const a of la.data ?? []) for (const w of (a.vocab_lists as { words: { id: string; german: string }[] } | null)?.words ?? []) germanById.set(w.id, w.german);
-      const hws = (hwRes.data ?? []) as unknown as Hw[];
+      const hws = homeworksForStudent((hwRes.data ?? []) as unknown as Hw[], studentId);
       // Ponctuel: the homework was already complete using only answers given 24 h before the deadline.
       const earlyHomeworks = hws.filter((h) => {
         const limit = new Date(new Date(h.due_at).getTime() - 86400000).toISOString();

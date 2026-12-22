@@ -1,6 +1,7 @@
 import { homeworkStatus, type HwRequirements } from "@/lib/vocab";
+import { homeworksForStudent } from "@/lib/homework-targets";
 
-export type ReportHw = { id: string; created_at: string; due_at: string; list_id: string; word_ids: string[] | null; requirements: HwRequirements | null; coverage_rule?: boolean };
+export type ReportHw = { id: string; created_at: string; due_at: string; list_id: string; word_ids: string[] | null; requirements: HwRequirements | null; coverage_rule?: boolean; student_ids?: string[] | null };
 export type ReportReview = { word_id: string; created_at: string; mode: string; correct: boolean; homework_id?: string | null };
 
 /** Parent report for one student: homework done (by the deadline), success rate over all answers, homework time. */
@@ -21,4 +22,9 @@ export function studentReport(hws: ReportHw[], listWords: Map<string, string[]>,
     count: hws.length,
     rows,
   };
+}
+
+/** Parent report uses the same recipients as student home and reward statistics. */
+export function studentHomeworkReport(studentId: string, hws: ReportHw[], listWords: Map<string, string[]>, reviews: ReportReview[], timeByHw: Map<string, number>, now = Date.now()) {
+  return studentReport(homeworksForStudent(hws, studentId), listWords, reviews, timeByHw, now);
 }
