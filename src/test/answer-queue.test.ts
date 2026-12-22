@@ -106,4 +106,22 @@ describe("offline answer queue", () => {
     expect(await flushAnswers(rpc, "A")).toBe(2);
     expect(rpc).toHaveBeenLastCalledWith(expect.objectContaining({ _word: "late" }));
   });
+  it("does not expire or cap unsaved answers after an update", () => {
+    const entries = Array.from({ length: 501 }, () => ({ v: 1, at: 1, tries: 8, args: a }));
+    localStorage.setItem("vokabeln:unsent-answers:A", JSON.stringify(entries));
+    expect(retryUnsent("A")).toBe(501);
+    expect(pendingCount("A")).toBe(501);
+  });
+  it("reports when the device cannot keep an answer, without claiming it is queued", async () => {
+    const set = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("QuotaExceededError"); });
+    try { expect(await sendAnswer(a, down(), "A")).toMatchObject({ error: expect.stringContaining("ne peut pas garder") }); }
+    finally { set.mockRestore(); }
+  });
+  it("distinguishes an empty queue from a rejected replay: the answer stays reported as unsaved", async () => {
+    await sendAnswer(a, down(), "A");
+    expect(await flushAnswers(vi.fn().mockResolvedValue({ error: { message: "Mot indisponible.", refused: true } }), "A")).toBe(0);
+    expect(pendingCount("A")).toBe(0);
+    expect(unsentCount("A")).toBe(1);
+  });
 });
+

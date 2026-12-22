@@ -12,7 +12,6 @@ type Rpc = (args: AnswerArgs) => Promise<{ error: { message: string; refused?: b
 type Stored = { v: number; at: number; tries: number; args: AnswerArgs };
 
 const MAX_TRIES = 8;
-const MAX_AGE_MS = 30 * 24 * 3600 * 1000;
 
 const defaultRpc: Rpc = async (args) => {
   return submitAnswer({ data: args });
@@ -50,7 +49,7 @@ function read(key: string): Stored[] {
   return out;
 }
 function write(key: string, q: Stored[]) {
-  if (q.length) localStorage.setItem(key, JSON.stringify(q.slice(-500)));
+  if (q.length) localStorage.setItem(key, JSON.stringify(q));
   else localStorage.removeItem(key);
 }
 /** Answers still waiting to be sent. */
@@ -61,9 +60,9 @@ export function unsentCount(user: string) { return typeof localStorage === "unde
 /** Puts set-aside answers back in front of the queue (after a reload or an update of the app). */
 export function retryUnsent(user: string): number {
   if (typeof localStorage === "undefined") return 0;
-  const back = read(unsentKeyOf(user)).filter((e) => Date.now() - e.at < MAX_AGE_MS).map((e) => ({ ...e, tries: 0 }));
-  write(unsentKeyOf(user), []);
+  const back = read(unsentKeyOf(user)).map((e) => ({ ...e, tries: 0 }));
   if (back.length) write(keyOf(user), [...back, ...read(keyOf(user))]);
+  write(unsentKeyOf(user), []);
   return back.length;
 }
 
@@ -80,8 +79,12 @@ export async function sendAnswer(args: AnswerArgs, rpc: Rpc = defaultRpc, user?:
       if (error.refused) return { error: error.message };
     } catch { /* unreachable or outdated server: keep the answer */ }
   }
-  write(keyOf(uid), [...read(keyOf(uid)), { v: ANSWER_FORMAT, at: Date.now(), tries: 0, args: stamped }]);
-  return "queued";
+  try {
+    write(keyOf(uid), [...read(keyOf(uid)), { v: ANSWER_FORMAT, at: Date.now(), tries: 0, args: stamped }]);
+    return "queued";
+  } catch {
+    return { error: "Cet appareil ne peut pas garder la réponse. Libère de l’espace ou réessaie avec une connexion." };
+  }
 }
 
 let flushing = false;
@@ -89,7 +92,7 @@ let flushing = false;
 export async function flushAnswers(rpc: Rpc = defaultRpc, user?: string | null): Promise<number> {
   if (flushing || typeof localStorage === "undefined") return 0;
   const uid = user === undefined ? await sessionUser() : user;
-  if (!uid) return 0;
+  if (!uid || flushing) return 0;
   flushing = true;
   let sent = 0;
   try {
@@ -106,6 +109,9 @@ export async function flushAnswers(rpc: Rpc = defaultRpc, user?: string | null):
         if (head.tries + 1 < MAX_TRIES) { write(keyOf(uid), [{ ...head, tries: head.tries + 1 }, ...rest]); break; }
         write(unsentKeyOf(uid), [...read(unsentKeyOf(uid)), head]);
       }
+      // A definitive refusal is not retried in this pass, but a replayed answer must
+      // still be reported as unsaved instead of making an empty queue look fully saved.
+      if (err?.refused) write(unsentKeyOf(uid), [...read(unsentKeyOf(uid)), head]);
       write(keyOf(uid), rest);
       if (!err) sent++;
     }
