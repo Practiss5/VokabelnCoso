@@ -414,6 +414,13 @@
       "when": 1797759686637,
       "tag": "0058_class_statistics_summary",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798009863921,
+      "tag": "0059_shared_homework_recipients",
+      "breakpoints": true
     }
   ]
 }

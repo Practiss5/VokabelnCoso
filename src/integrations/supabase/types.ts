@@ -1099,6 +1099,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      homework_targets_student: {
+        Args: { _student: string; _student_ids: string[] }
+        Returns: boolean
+      }
       is_teacher_of_student: { Args: { _student: string }; Returns: boolean }
       join_class: { Args: { _code: string }; Returns: string }
       list_teacher_requests: {
