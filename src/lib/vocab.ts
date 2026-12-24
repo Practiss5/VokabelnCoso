@@ -1,3 +1,4 @@
+import { homeworkWordIds } from "@/lib/homework-words";
 // Pure helpers for review sessions (tested in src/test/vocab.test.ts).
 
 export type Word = { id: string; german: string; french: string; example_de?: string; example_fr?: string; audio_path?: string | null };
@@ -503,7 +504,13 @@ export function homeworkStatus(
   requirements?: HwRequirements | null,
   hwId?: string,
   coverage = true, // false = older homework: success thresholds only (rule before 1x/2x coverage)
-) {
+  availableWordIds?: readonly string[],
+): { done: boolean; late: boolean; total: number; parts: HwPart[] } {
+  if (availableWordIds !== undefined) {
+    const historical = homeworkStatus(wordIds, reviews, createdAt, dueAt, requirements, hwId, coverage);
+    if (historical.done) return historical;
+    return homeworkStatus(homeworkWordIds(wordIds, availableWordIds), reviews, createdAt, dueAt, requirements, hwId, coverage);
+  }
   const ids = new Set(wordIds);
   const valid = homeworkReviews(reviews, createdAt, dueAt, hwId, requirements);
   // Each checked mode keeps its own threshold and counts only its own correct answers.

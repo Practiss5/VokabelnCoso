@@ -9,7 +9,7 @@ export function studentReport(hws: ReportHw[], listWords: Map<string, string[]>,
   const totalSeconds = hws.reduce((s, h) => s + (timeByHw.get(h.id) ?? 0), 0);
   const timed = hws.filter((h) => (timeByHw.get(h.id) ?? 0) > 0);
   const rows = hws.map((h) => {
-    const st = homeworkStatus(h.word_ids ?? listWords.get(h.list_id) ?? [], reviews, h.created_at, h.due_at, h.requirements, h.id, h.coverage_rule ?? true);
+    const st = homeworkStatus(h.word_ids?.length ? h.word_ids : listWords.get(h.list_id) ?? [], reviews, h.created_at, h.due_at, h.requirements, h.id, h.coverage_rule ?? true, listWords.get(h.list_id));
     return { id: h.id, due_at: h.due_at, done: st.done, late: st.late, overdue: new Date(h.due_at).getTime() < now, seconds: timeByHw.get(h.id) ?? 0 };
   });
   const correct = reviews.filter((r) => r.correct).length;

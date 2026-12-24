@@ -421,6 +421,13 @@
       "when": 1798009863921,
       "tag": "0059_shared_homework_recipients",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798096215012,
+      "tag": "0060_preserve_deleted_homework_reviews",
+      "breakpoints": true
     }
   ]
 }

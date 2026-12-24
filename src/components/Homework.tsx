@@ -10,6 +10,8 @@ import { computeBadges } from "@/lib/badges";
 import { isMasteredList, longestRun, type WardrobeStats } from "@/lib/wardrobe";
 import { Avatar, Wardrobe } from "@/components/Wardrobe";
 import { fetchAllReviews } from "@/lib/fetch-all";
+import { fetchReviewHistory } from "@/lib/review-history";
+import { homeworkWordIds } from "@/lib/homework-words";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { myDuelsQuery, pendingDuels } from "@/lib/duels";
@@ -42,7 +44,12 @@ const HW_SELECT = "id, list_id, due_at, instructions, created_at, word_ids, requ
 /** Words of the homework: the selected ones (still in the list), or the whole list. */
 const hwWords = (h: Hw) => {
   const all = h.vocab_lists?.words.map((w) => w.id) ?? [];
-  return h.word_ids?.length ? all.filter((id) => h.word_ids!.includes(id)) : all;
+  return homeworkWordIds(h.word_ids, all);
+};
+/** Preserve a previously completed frozen selection, otherwise use only its surviving words. */
+const hwStatus = (h: Hw, reviews: Parameters<typeof homeworkStatus>[1]) => {
+  const available = h.vocab_lists?.words.map((w) => w.id) ?? [];
+  return homeworkStatus(h.word_ids?.length ? h.word_ids : available, reviews, h.created_at, h.due_at, h.requirements, h.id, h.coverage_rule ?? true, available);
 };
 const partsText = (parts: ReturnType<typeof homeworkStatus>["parts"]) =>
    parts.map((p) => `${p.label} ${p.got}/${p.need} · ${p.covered}/${p.total} mots travaillés ${nextHomeworkMode([p]) === null ? "✅" : "⏳"}`).join(" · ");
@@ -76,7 +83,7 @@ export function TeacherHomework({ classId, students }: { classId: string; studen
       for (const result of [hw, lists, classes]) if (result.error) throw result.error;
       const ids = students.map((s) => s.id);
       const oldest = (hw.data ?? []).reduce<string | null>((m, h) => { const c = (h as { created_at: string }).created_at; return !m || c < m ? c : m; }, null);
-      const rev = ids.length && oldest ? await fetchAllReviews((from, to) => supabase.from("reviews").select("student_id, word_id, created_at, mode, correct, homework_id").in("student_id", ids).gte("created_at", oldest).order("created_at").order("id").range(from, to)) : [];
+      const rev = ids.length && oldest ? await fetchReviewHistory((table, from, to) => supabase.from(table).select("student_id, word_id, created_at, mode, correct, homework_id").in("student_id", ids).gte("created_at", oldest).order("created_at").order("id").range(from, to)) : [];
       const hwIds = (hw.data ?? []).map((h) => (h as { id: string }).id);
       const times = hwIds.length ? await fetchAllReviews((from, to) => supabase.from("homework_time").select("homework_id, student_id, seconds").in("homework_id", hwIds).order("homework_id").order("student_id").range(from, to)) : [];
       const time = new Map(times.map((t) => [`${t.homework_id}:${t.student_id}`, t.seconds]));
@@ -286,7 +293,7 @@ export function TeacherHomework({ classId, students }: { classId: string; studen
       {data?.hw.filter((h) => !!h.archived_at === showArchived).map((h) => {
         const words = hwWords(h);
         const targets = homeworkTargets(students, h.student_ids);
-        const st = targets.map((s) => ({ s, r: homeworkStatus(words, data.rev.filter((x) => x.student_id === s.id), h.created_at, h.due_at, h.requirements, h.id, h.coverage_rule ?? true) }));
+        const st = targets.map((s) => ({ s, r: hwStatus(h, data.rev.filter((x) => x.student_id === s.id)) }));
         const doneN = st.filter((x) => x.r.done).length;
         const late = new Date(h.due_at).getTime() < Date.now();
         const rule = st[0]?.r.parts ?? homeworkStatus(words, [], h.created_at, h.due_at, h.requirements).parts;
@@ -351,12 +358,12 @@ export function myHomeworksQuery(studentId: string, classId: string) {
       const since = new Date(Date.now() - 2 * 86400000).toISOString();
       const hw = homeworksForStudent(((await supabase.from("homeworks").select(HW_SELECT).eq("class_id", classId).is("archived_at", null).gte("due_at", since).order("due_at")).data ?? []) as unknown as Hw[], studentId);
       const oldest = hw.reduce<string | null>((m, h) => (!m || h.created_at < m ? h.created_at : m), null);
-      const rev = oldest ? await fetchAllReviews((from, to) => supabase.from("reviews").select("word_id, created_at, mode, correct, homework_id").eq("student_id", studentId).gte("created_at", oldest).order("created_at").order("id").range(from, to)) : [];
+      const rev = oldest ? await fetchReviewHistory((table, from, to) => supabase.from(table).select("word_id, created_at, mode, correct, homework_id").eq("student_id", studentId).gte("created_at", oldest).order("created_at").order("id").range(from, to)) : [];
       return hw.map((h) => {
         const ws = new Set(hwWords(h));
         // Any answer (even wrong) on a homework word since assignment means the homework is started.
         const started = rev.some((x) => ws.has(x.word_id) && x.created_at >= h.created_at);
-        return { h, started, r: homeworkStatus(hwWords(h), rev, h.created_at, h.due_at, h.requirements, h.id, h.coverage_rule ?? true) };
+        return { h, started, r: hwStatus(h, rev) };
       });
     },
   };
@@ -504,17 +511,19 @@ export function StudentBadges({ studentId, classId }: { studentId: string; class
       ]);
       const germanById = new Map<string, string>();
       for (const a of la.data ?? []) for (const w of (a.vocab_lists as { words: { id: string; german: string }[] } | null)?.words ?? []) germanById.set(w.id, w.german);
+      const archived = await fetchAllReviews((from, to) => supabase.from("deleted_word_reviews").select("word_id, created_at, mode, correct, homework_id").eq("student_id", studentId).order("created_at").order("id").range(from, to));
+      const homeworkReviews = [...rv, ...archived];
       const hws = homeworksForStudent((hwRes.data ?? []) as unknown as Hw[], studentId);
       // Ponctuel: the homework was already complete using only answers given 24 h before the deadline.
       const earlyHomeworks = hws.filter((h) => {
         const limit = new Date(new Date(h.due_at).getTime() - 86400000).toISOString();
-        return homeworkStatus(hwWords(h), rv.filter((x) => x.created_at <= limit), h.created_at, h.due_at, h.requirements, h.id, h.coverage_rule ?? true).done;
+        return hwStatus(h, homeworkReviews.filter((x) => x.created_at <= limit)).done;
       }).length;
       const badges = computeBadges({ reviews: rv, germanById, earlyHomeworks, bestTetris: 0, bestMatchRun: ms.data?.[0]?.best_run ?? 0 });
       const seen = new Set(rv.map((x) => x.word_id));
       const lists = (la.data ?? []).map((a) => ((a.vocab_lists as { words: { id: string }[] } | null)?.words ?? []).map((w) => w.id));
       const sorted = [...hws].sort((a, b) => a.due_at.localeCompare(b.due_at));
-      const status = sorted.map((h) => ({ done: homeworkStatus(hwWords(h), rv, h.created_at, h.due_at, h.requirements, h.id, h.coverage_rule ?? true).done, onTime: homeworkStatus(hwWords(h), rv.filter((x) => x.created_at <= h.due_at), h.created_at, h.due_at, h.requirements, h.id, h.coverage_rule ?? true).done }));
+      const status = sorted.map((h) => ({ done: hwStatus(h, homeworkReviews).done, onTime: hwStatus(h, homeworkReviews.filter((x) => x.created_at <= h.due_at)).done }));
       const duels = (await supabase.rpc("my_duels")).data ?? [];
       const stats: WardrobeStats = {
         badges,

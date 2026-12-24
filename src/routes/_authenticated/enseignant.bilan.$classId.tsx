@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { TeacherOnly } from "@/components/TeacherOnly";
 import { Button } from "@/components/ui/button";
-import { fetchAllReviews } from "@/lib/fetch-all";
+import { fetchReviewHistory } from "@/lib/review-history";
 import { formatDuration } from "@/lib/study-time";
 import { studentHomeworkReport, type ReportHw } from "@/lib/report";
 
@@ -28,7 +28,7 @@ function Bilan() {
         supabase.from("student_codes").select("student_id, label").eq("class_id", classId),
       ]);
       const hws = (hw.data ?? []) as unknown as (ReportHw & { student_ids: string[] | null; vocab_lists: { title: string; words: { id: string }[] } | null })[];
-      const reviews = ids.length ? await fetchAllReviews((f, t) => supabase.from("reviews").select("student_id, word_id, created_at, mode, correct, homework_id").in("student_id", ids).order("created_at").order("id").range(f, t)) : [];
+      const reviews = ids.length ? await fetchReviewHistory((table, f, t) => supabase.from(table).select("student_id, word_id, created_at, mode, correct, homework_id").in("student_id", ids).order("created_at").order("id").range(f, t)) : [];
       const times = hws.length ? (await supabase.from("homework_time").select("homework_id, student_id, seconds").in("homework_id", hws.map((h) => h.id))).data ?? [] : [];
       const listWords = new Map(hws.map((h) => [h.list_id, (h.vocab_lists?.words ?? []).map((w) => w.id)]));
       const label = new Map((codes.data ?? []).filter((c) => c.student_id).map((c) => [c.student_id as string, c.label]));

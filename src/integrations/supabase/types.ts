@@ -42,6 +42,65 @@ export type Database = {
         }
         Relationships: []
       }
+      deleted_word_reviews: {
+        Row: {
+          correct: boolean
+          created_at: string
+          error_type: string | null
+          homework_id: string | null
+          id: string
+          list_id: string
+          mode: string
+          student_id: string
+          word_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          correct: boolean
+          created_at: string
+          error_type?: string | null
+          homework_id?: string | null
+          id: string
+          list_id: string
+          mode: string
+          student_id: string
+          word_id: string
+        }
+        Update: {
+          correct?: boolean
+          created_at?: string
+          error_type?: string | null
+          homework_id?: string | null
+          id?: string
+          list_id?: string
+          mode?: string
+          student_id?: string
+          word_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deleted_word_reviews_homework_id_fkey"
+            columns: ["homework_id"]
+            isOneToOne: false
+            referencedRelation: "homeworks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deleted_word_reviews_list_id_fkey"
+            columns: ["list_id"]
+            isOneToOne: false
+            referencedRelation: "vocab_lists"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deleted_word_reviews_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       duel_players: {
         Row: {
           duel_id: string
@@ -1256,6 +1315,15 @@ export type Database = {
       student_can_access_list: { Args: { _list: string }; Returns: boolean }
       student_homework_done: {
         Args: { _cutoff?: string; _homework: string; _student: string }
+        Returns: boolean
+      }
+      student_homework_done_for_words: {
+        Args: {
+          _cutoff?: string
+          _homework: string
+          _student: string
+          _words: string[]
+        }
         Returns: boolean
       }
       student_homework_group_done: {

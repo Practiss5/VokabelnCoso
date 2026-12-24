@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { meQuery } from "@/lib/session";
 import { buildHomeworkPractice, homeworkStatus, nextHomeworkMode, hasCloze, hwSession, orderQueue, type HwRequirements, type DailyMode, type Word } from "@/lib/vocab";
-import { fetchAllReviews } from "@/lib/fetch-all";
+import { fetchReviewHistory } from "@/lib/review-history";
+import { homeworkWordIds } from "@/lib/homework-words";
 import { flushAnswers, pendingCount, unsentCount } from "@/lib/answer-queue";
 import { ReviewSession, type SessionItem } from "@/components/ReviewSession";
 import { MatchGame } from "@/components/MatchGame";
@@ -97,8 +98,8 @@ function Review() {
          .eq("student_id", me.id).eq("skill", SKILL_OF_MODE[sm.mode as keyof typeof SKILL_OF_MODE] ?? "translation"),
     ]);
     if (list.error || !words.data?.length) { toast.error("Liste introuvable ou vide"); return; }
-    const hwIds = hw?.word_ids?.length ? new Set(hw.word_ids) : null;
-    const base = hwIds ? words.data.filter((w) => hwIds.has(w.id)) : words.data;
+    const hwIds = new Set(homeworkWordIds(hw?.word_ids, words.data.map((w) => w.id)));
+    const base = words.data.filter((w) => hwIds.has(w.id));
     const usable = m === "context" ? base.filter(hasCloze) : base;
     if (!usable.length) { toast.error("Cette liste n'a pas encore de phrases d'exemple."); return; }
     const progress = (prog.data ?? []).map((p) => ({ ...p, repetitions: p.step }));
@@ -106,7 +107,7 @@ function Review() {
     let items: SessionItem[] = sm.dirs.flatMap((dir) => queue.map((word) => ({ word, mode: sm.mode, dir })));
     if (hw) {
       try {
-        const reviews = await fetchAllReviews((from, to) => supabase.from("reviews").select("word_id, created_at, mode, correct, homework_id")
+        const reviews = await fetchReviewHistory((table, from, to) => supabase.from(table).select("word_id, created_at, mode, correct, homework_id")
           .eq("student_id", me.id).gte("created_at", hw.created_at).order("created_at").order("id").range(from, to));
         items = buildHomeworkPractice(usable, reviews, m, hw.req, hw.created_at, hw.due_at, devoir, hw.coverage);
       } catch { toast.error("Impossible de charger la progression du devoir. Réessaie."); return; }
@@ -184,11 +185,11 @@ function HwModeProgress({ modeId, studentId, homeworkId, listId, sessionNumber, 
       await flushAnswers();
       if (pendingCount(studentId)) return null;
       const [reviews, words] = await Promise.all([
-        fetchAllReviews((from, to) => supabase.from("reviews").select("word_id, created_at, mode, correct, homework_id")
+        fetchReviewHistory((table, from, to) => supabase.from(table).select("word_id, created_at, mode, correct, homework_id")
           .eq("student_id", studentId).gte("created_at", hw.created_at).order("created_at").order("id").range(from, to)),
-        hw.word_ids?.length ? Promise.resolve(hw.word_ids) : supabase.from("words").select("id").eq("list_id", listId).then(({ data }) => (data ?? []).map((w) => w.id)),
+        supabase.from("words").select("id").eq("list_id", listId).then(({ data, error }) => { if (error) throw error; return (data ?? []).map((w) => w.id); }),
       ]);
-      return homeworkStatus(words, reviews, hw.created_at, hw.due_at, hw.req, homeworkId, hw.coverage).parts;
+      return homeworkStatus(hw.word_ids?.length ? hw.word_ids : words, reviews, hw.created_at, hw.due_at, hw.req, homeworkId, hw.coverage, words).parts;
     },
   });
   const part = data?.find((p) => p.key === modeId || (p.key === "qcm" && modeId === "choice") || (p.key === "writing" && modeId === "typing"));
@@ -203,7 +204,7 @@ function HwModeProgress({ modeId, studentId, homeworkId, listId, sessionNumber, 
 }
 
 function HomeworkEndActions({ studentId, homeworkId, sessionNumber, hw, words, onContinue, onChoose }: {
-  studentId: string; homeworkId: string; sessionNumber: number; hw: { created_at: string; due_at: string; req: HwRequirements | null; coverage: boolean };
+  studentId: string; homeworkId: string; sessionNumber: number; hw: { word_ids: string[] | null; created_at: string; due_at: string; req: HwRequirements | null; coverage: boolean };
   words: Word[]; onContinue: (m: Mode) => void; onChoose: () => void;
 }) {
   const [opening, setOpening] = useState(false);
@@ -213,9 +214,9 @@ function HomeworkEndActions({ studentId, homeworkId, sessionNumber, hw, words, o
     queryFn: async () => {
       await flushAnswers();
       if (pendingCount(studentId)) return { pending: true, next: null, done: false, parts: [], unsent: 0 };
-      const reviews = await fetchAllReviews((from, to) => supabase.from("reviews").select("word_id, created_at, mode, correct, homework_id")
+      const reviews = await fetchReviewHistory((table, from, to) => supabase.from(table).select("word_id, created_at, mode, correct, homework_id")
         .eq("student_id", studentId).gte("created_at", hw.created_at).order("created_at").order("id").range(from, to));
-      const status = homeworkStatus(words.map((w) => w.id), reviews, hw.created_at, hw.due_at, hw.req, homeworkId, hw.coverage);
+      const status = homeworkStatus(hw.word_ids?.length ? hw.word_ids : words.map((w) => w.id), reviews, hw.created_at, hw.due_at, hw.req, homeworkId, hw.coverage, words.map((w) => w.id));
       return { pending: false, next: nextHomeworkMode(status.parts), done: status.done, parts: status.parts, unsent: unsentCount(studentId) };
     },
   });
