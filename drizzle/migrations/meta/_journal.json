@@ -428,6 +428,20 @@
       "when": 1798096215012,
       "tag": "0060_preserve_deleted_homework_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798180844988,
+      "tag": "0061_restrict_preserved_answer_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798180921622,
+      "tag": "0062_purge_preserved_class_answers",
+      "breakpoints": true
     }
   ]
 }
