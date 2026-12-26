@@ -442,6 +442,13 @@
       "when": 1798180921622,
       "tag": "0062_purge_preserved_class_answers",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1798272598872,
+      "tag": "0063_teacher_role_required_and_private_answer_text",
+      "breakpoints": true
     }
   ]
 }
