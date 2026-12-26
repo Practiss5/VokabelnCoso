@@ -34,5 +34,3 @@
 - Individual homework shares class/recipient helpers (NULL=all, []=none), hides targeting, resets cross-class copies. Why: reports agree.
 
 - Preserve deleted-word answers privately; check frozen completion before surviving words; clear on purge. Why: keep validations.
-
-- Teacher access (policies, owns_list, is_teacher_of_student) needs has_role teacher; answer text columns are never granted, select named columns. Why: revoked teachers lose access.
