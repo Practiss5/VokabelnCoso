@@ -31,4 +31,6 @@
 - PIN reset: unknown password + hashed one-time code (student_pin_resets) that chooseNewStudentPin requires; teachers update only label/revoked on student_codes. Why: no teacher PIN, no takeover via code alone.
 - No browser-stored Tetris scores (unverifiable).
 - Teacher sign-ups get a pending teacher_requests row; only managers approve via decide_teacher_request. Why: no self-granted teacher access.
-- Individual homework uses homework_targets_student in SQL and homework-targets.ts in screens/reports; NULL = whole class, [] = nobody. Keep class guards and hide personalization from pupils. Copies to other classes reset recipients. Why: visibility, time and rewards agree.
+- Individual homework shares class/recipient helpers (NULL=all, []=none), hides targeting, resets cross-class copies. Why: reports agree.
+
+- Preserve deleted-word answers privately; check frozen completion before surviving words; clear on purge. Why: keep validations.
