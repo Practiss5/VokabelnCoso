@@ -35,7 +35,7 @@ function ClassPage() {
     staleTime: 30_000,
     queryFn: async () => {
       const [cls, students, lists, codes] = await Promise.all([
-        supabase.from("classes").select("id, name, join_code, duels_enabled").eq("id", classId).single(),
+        supabase.from("classes").select("id, name, duels_enabled").eq("id", classId).single(),
         supabase.from("profiles").select("id, full_name").eq("class_id", classId).order("id"),
         supabase.from("list_assignments").select("vocab_lists(id, title)").eq("class_id", classId),
         supabase.from("student_codes").select("student_id, label").eq("class_id", classId),
@@ -100,7 +100,7 @@ function ClassPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-4xl font-bold">{data.cls.name}</h1>
-          <p className="mt-2">Code à donner aux élèves : <span className="rounded bg-accent px-2 py-1 font-mono text-lg font-bold">{data.cls.join_code}</span></p>
+          <p className="mt-2">Distribuez les codes personnels depuis « 🔑 Codes élèves ».</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <StudentCodes classId={classId} />

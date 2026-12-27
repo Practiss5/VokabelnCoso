@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,7 +9,6 @@ import { dailyQuery } from "@/lib/daily";
 import { AppShell } from "@/components/AppShell";
 import { hasPendingHomework, myHomeworksQuery, StudentBadges, StudentCoach, StudentHomework } from "@/components/Homework";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { StudentDuels } from "@/components/Duels";
@@ -63,22 +62,11 @@ function DailyIfNoHomework({ studentId, classId }: { studentId: string; classId:
 }
 
 function JoinClass() {
-  const [code, setCode] = useState("");
-  const qc = useQueryClient();
-  async function join(e: React.FormEvent) {
-    e.preventDefault();
-    const { error } = await supabase.rpc("join_class", { _code: code });
-    if (error) { toast.error(error.message); return; }
-    toast.success("Classe rejointe !");
-    qc.invalidateQueries();
-  }
   return (
-    <form onSubmit={join} className="word-card mx-auto max-w-md space-y-4 p-6">
+    <section className="word-card mx-auto max-w-md space-y-4 p-6">
       <h1 className="text-3xl font-bold">Rejoindre ma classe</h1>
-      <p className="text-muted-foreground">Entrez le code donné par votre enseignant.</p>
-      <Input required value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="A1B2C3" className="font-mono text-lg" />
-      <Button type="submit" className="w-full">Rejoindre</Button>
-    </form>
+      <p className="text-muted-foreground">Demande à ton enseignant ton code personnel de 8 caractères. Déconnecte-toi, puis utilise ce code dans l’onglet Élève de la page de connexion. Le code collectif ne permet plus de rejoindre une classe.</p>
+    </section>
   );
 }
 

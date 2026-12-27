@@ -44,7 +44,7 @@ function Classes() {
   const { data } = useQuery({
     queryKey: ["classes"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("classes").select("id, name, join_code, profiles(count)").eq("teacher_id", me!.id).order("created_at");
+      const { data, error } = await supabase.from("classes").select("id, name, profiles(count)").eq("teacher_id", me!.id).order("created_at");
       if (error) throw error;
       return data;
     },
@@ -69,7 +69,7 @@ function Classes() {
             <Link to="/enseignant/classes/$classId" params={{ classId: c.id }} className="flex items-center justify-between py-3 hover:bg-muted/50">
               <span className="font-medium">{c.name}</span>
               <span className="text-sm text-muted-foreground">
-                {(c.profiles as unknown as { count: number }[])[0]?.count ?? 0} élèves · code <b className="font-mono">{c.join_code}</b>
+                {(c.profiles as unknown as { count: number }[])[0]?.count ?? 0} élèves
               </span>
             </Link>
           </li>
