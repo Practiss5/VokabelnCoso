@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { GermanWord } from "@/components/GermanWord";
+import { CutoutCards } from "@/components/CutoutCards";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -258,6 +259,7 @@ function ListEditor() {
           </div>
           <span className="text-xs text-muted-foreground">Powered by ElevenLabs</span>
         </div>
+        <CutoutCards title={data.list.title} words={selectedWords} />
         {dupIds.size > 0 && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive bg-destructive/10 p-3 text-sm">
             <span>⚠️ {dupIds.size} mot(s) en double dans cette liste (déjà présent une ou plusieurs fois, majuscules et espaces ignorés).</span>
@@ -352,7 +354,7 @@ function WordRow({ word, listId, duplicate, allWords, onChange, selected, select
     );
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-2">
-      <Checkbox aria-label={`Sélectionner ${word.german} pour une phrase ou un audio IA`} checked={selected} disabled={selectionBusy || busy} onCheckedChange={(value) => onSelect(value === true)} />
+      <Checkbox aria-label={`Sélectionner ${word.german} pour les cartes, une phrase ou un audio IA`} checked={selected} disabled={selectionBusy || busy} onCheckedChange={(value) => onSelect(value === true)} />
       <div className="min-w-0 flex-1 basis-64">
         <div className="flex items-center gap-2">
           <span className="min-w-0 break-words"><b><GermanWord text={word.german} /></b> {duplicate && <span title="Ce mot apparaît plusieurs fois dans la liste">⚠️</span>} <span className="text-muted-foreground">— {word.french}</span></span>
