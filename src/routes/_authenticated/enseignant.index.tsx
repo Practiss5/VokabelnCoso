@@ -91,13 +91,20 @@ function Lists() {
   const { data } = useQuery({
     queryKey: ["lists"],
     queryFn: async () => {
-      const [lists, folders, classes] = await Promise.all([
-        supabase.from("vocab_lists").select("id, title, description, folder_id, is_shared, school_grade, words(count)").eq("teacher_id", me?.id ?? "").order("created_at"),
+      const [lists, folders, classes, settings] = await Promise.all([
+        supabase.from("vocab_lists").select("id, title, description, folder_id, words(count)").eq("teacher_id", me?.id ?? "").order("created_at"),
         supabase.from("list_folders").select("id, name, share_code").eq("teacher_id", me!.id).order("name"),
         supabase.from("classes").select("id, name").eq("teacher_id", me!.id).order("name"),
+        supabase.rpc("my_list_settings"),
       ]);
       if (lists.error) throw lists.error;
-      return { lists: lists.data as L[], folders: folders.data ?? [], classes: classes.data ?? [] };
+      if (settings.error) throw settings.error;
+      const byId = new Map(settings.data.map((s) => [s.id, s]));
+      return { lists: lists.data.map((l) => {
+        const setting = byId.get(l.id);
+        if (!setting) throw new Error("Les réglages de la liste n’ont pas pu être chargés.");
+        return { ...l, school_grade: setting.school_grade, is_shared: setting.is_shared };
+      }) as L[], folders: folders.data ?? [], classes: classes.data ?? [] };
     },
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ["lists"] });

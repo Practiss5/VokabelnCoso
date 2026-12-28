@@ -1194,6 +1194,14 @@ export type Database = {
           total: number
         }[]
       }
+      my_list_settings: {
+        Args: { _list?: string }
+        Returns: {
+          id: string
+          is_shared: boolean
+          school_grade: string
+        }[]
+      }
       owns_list: { Args: { _list: string }; Returns: boolean }
       play_match_turn: {
         Args: { _first: string; _second: string; _session: string }

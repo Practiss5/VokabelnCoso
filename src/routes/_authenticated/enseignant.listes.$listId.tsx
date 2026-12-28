@@ -41,14 +41,18 @@ function ListEditor() {
   const { data } = useQuery({
     queryKey: key,
     queryFn: async () => {
-      const [list, words, classes, assigned] = await Promise.all([
-        supabase.from("vocab_lists").select("id, title, level, school_grade, is_shared").eq("id", listId).single(),
+      const [list, words, classes, assigned, settings] = await Promise.all([
+        supabase.from("vocab_lists").select("id, title, level").eq("id", listId).single(),
         supabase.from("words").select("id, german, french, example_de, example_fr, audio_path").eq("list_id", listId).order("created_at"),
         supabase.from("classes").select("id, name").eq("teacher_id", me?.id ?? "").order("name"),
         supabase.from("list_assignments").select("class_id").eq("list_id", listId),
+        supabase.rpc("my_list_settings", { _list: listId }),
       ]);
       if (list.error) throw list.error;
-      return { list: list.data, words: words.data ?? [], classes: classes.data ?? [], assigned: new Set((assigned.data ?? []).map((a) => a.class_id)) };
+      if (settings.error) throw settings.error;
+      const setting = settings.data.find((s) => s.id === listId);
+      if (!setting) throw new Error("Les réglages de la liste n’ont pas pu être chargés.");
+      return { list: { ...list.data, school_grade: setting.school_grade, is_shared: setting.is_shared }, words: words.data ?? [], classes: classes.data ?? [], assigned: new Set((assigned.data ?? []).map((a) => a.class_id)) };
     },
   });
   const refresh = () => qc.invalidateQueries({ queryKey: key });
