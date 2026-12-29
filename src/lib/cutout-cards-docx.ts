@@ -11,6 +11,7 @@ const ROW = 2250; // Leave room for cell margins in Word and LibreOffice and the
 
 function grid(words: (CardWord | null)[], language: "french" | "german") {
   return new Table({
+    alignment: AlignmentType.CENTER,
     width: { size: COLUMN * 2, type: WidthType.DXA },
     columnWidths: [COLUMN, COLUMN], layout: TableLayoutType.FIXED,
     rows: Array.from({ length: 6 }, (_, row) => new TableRow({
