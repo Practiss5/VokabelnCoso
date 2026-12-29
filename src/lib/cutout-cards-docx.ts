@@ -7,7 +7,7 @@ const colours: Record<GenderKind, string> = { der: "2563EB", die: "DC2626", das:
 const border = { style: BorderStyle.DASHED, size: 4, color: "777777" };
 const borders = { top: border, bottom: border, left: border, right: border };
 const COLUMN = 5386; // 19 cm usable width, two equal cards.
-const ROW = 2490; // Six fixed rows fit with room for the final paragraph.
+const ROW = 2250; // Leave room for cell margins in Word and LibreOffice and the final paragraph.
 
 function grid(words: (CardWord | null)[], language: "french" | "german") {
   return new Table({
