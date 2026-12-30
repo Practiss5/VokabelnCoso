@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { meQuery } from "@/lib/session";
@@ -8,9 +8,11 @@ import { AppShell } from "@/components/AppShell";
 import { TeacherOnly } from "@/components/TeacherOnly";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TeacherManagement } from "@/components/TeacherManagement";
 import { ShareSchoolList } from "@/components/ShareSchoolList";
-import { Search, X } from "lucide-react";
+import { Copy, FolderPlus, Plus, Search, X } from "lucide-react";
 import { matchesListSearch } from "@/lib/list-search";
 
 export const Route = createFileRoute("/_authenticated/enseignant/")({
@@ -88,6 +90,8 @@ function Lists() {
   const [folderName, setFolderName] = useState("");
   const [shareCode, setShareCode] = useState("");
   const [search, setSearch] = useState("");
+  const [action, setAction] = useState<"list" | "folder" | "copy" | null>(null);
+  const actionButton = useRef<HTMLButtonElement | null>(null);
   const { data } = useQuery({
     queryKey: ["lists"],
     queryFn: async () => {
@@ -112,19 +116,19 @@ function Lists() {
     e.preventDefault();
     const { error } = await supabase.from("vocab_lists").insert({ title: title.trim(), teacher_id: me!.id });
     if (error) { toast.error(error.message); return; }
-    setTitle(""); refresh();
+    setTitle(""); setAction(null); refresh();
   }
   async function createFolder(e: React.FormEvent) {
     e.preventDefault();
     const { error } = await supabase.from("list_folders").insert({ name: folderName.trim(), teacher_id: me!.id });
     if (error) { toast.error(error.message); return; }
-    setFolderName(""); refresh();
+    setFolderName(""); setAction(null); refresh();
   }
   async function importFolder(e: React.FormEvent) {
     e.preventDefault();
     const { error } = await supabase.rpc("copy_folder", { _code: shareCode });
     if (error) { toast.error(error.message); return; }
-    toast.success("Classeur copié dans vos listes"); setShareCode(""); refresh();
+    toast.success("Classeur copié dans vos listes"); setShareCode(""); setAction(null); refresh();
   }
   async function move(listId: string, folderId: string) {
     const { error } = await supabase.from("vocab_lists").update({ folder_id: folderId || null }).eq("id", listId);
@@ -168,18 +172,37 @@ function Lists() {
         {search && <Button size="icon" variant="ghost" aria-label="Effacer la recherche dans Mes listes" title="Effacer la recherche" onClick={() => setSearch("")} className="absolute top-1/2 right-1 size-8 -translate-y-1/2"><X className="size-4" /></Button>}
       </div>
       {search.trim() && data && <p role="status" className="mt-2 text-sm text-muted-foreground">{filteredLists.length} liste{filteredLists.length > 1 ? "s" : ""} trouvée{filteredLists.length > 1 ? "s" : ""}</p>}
-      <form onSubmit={create} className="mt-4 flex gap-2">
-        <Input required placeholder="Titre (ex. La maison)" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <Button type="submit">Créer</Button>
-      </form>
-      <form onSubmit={createFolder} className="mt-2 flex gap-2">
-        <Input required placeholder="Nouveau classeur (ex. Kapitel 1)" value={folderName} onChange={(e) => setFolderName(e.target.value)} />
-        <Button type="submit" variant="secondary">📁 Créer</Button>
-      </form>
-      <form onSubmit={importFolder} className="mt-2 flex gap-2">
-        <Input required placeholder="Code d'un collègue (ex. A1B2C3D4)" value={shareCode} onChange={(e) => setShareCode(e.target.value)} className="font-mono uppercase" />
-        <Button type="submit" variant="secondary">Copier</Button>
-      </form>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button size="sm" onClick={(e) => { actionButton.current = e.currentTarget; setAction("list"); }}><Plus aria-hidden="true" className="size-4" />Nouvelle liste</Button>
+        <Button size="sm" variant="outline" onClick={(e) => { actionButton.current = e.currentTarget; setAction("folder"); }}><FolderPlus aria-hidden="true" className="size-4" />Nouveau classeur</Button>
+        <Button size="sm" variant="outline" onClick={(e) => { actionButton.current = e.currentTarget; setAction("copy"); }}><Copy aria-hidden="true" className="size-4" />Copier un classeur</Button>
+      </div>
+      <Dialog open={action !== null} onOpenChange={(open) => !open && setAction(null)}>
+        <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg" onCloseAutoFocus={(e) => { e.preventDefault(); actionButton.current?.focus(); }}>
+          <DialogHeader>
+            <DialogTitle>{action === "list" ? "Nouvelle liste" : action === "folder" ? "Nouveau classeur" : "Copier un classeur"}</DialogTitle>
+            <DialogDescription>{action === "list" ? "Donnez un titre à votre liste. Vous pourrez ensuite y ajouter des mots." : action === "folder" ? "Créez un classeur pour regrouper vos listes." : "Saisissez le code partagé par votre collègue pour obtenir votre propre copie du classeur et de ses listes."}</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={action === "list" ? create : action === "folder" ? createFolder : importFolder} className="space-y-5">
+            <div className="space-y-2">
+              {action === "list" ? <>
+                <Label htmlFor="new-list-title">Titre de la liste</Label>
+                <Input id="new-list-title" required placeholder="Ex. La maison" value={title} onChange={(e) => setTitle(e.target.value)} />
+              </> : action === "folder" ? <>
+                <Label htmlFor="new-folder-name">Nom du classeur</Label>
+                <Input id="new-folder-name" required placeholder="Ex. Kapitel 1" value={folderName} onChange={(e) => setFolderName(e.target.value)} />
+              </> : <>
+                <Label htmlFor="copy-folder-code">Code du classeur</Label>
+                <Input id="copy-folder-code" required placeholder="Ex. A1B2C3D4" value={shareCode} onChange={(e) => setShareCode(e.target.value)} className="font-mono uppercase" />
+              </>}
+            </div>
+            <DialogFooter className="gap-2">
+              <Button type="button" variant="outline" onClick={() => setAction(null)}>Annuler</Button>
+              <Button type="submit">{action === "copy" ? "Copier" : "Créer"}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
       <div className="mt-4 space-y-3">
         {data?.folders.map((f) => {
           const inside = filteredLists.filter((l) => l.folder_id === f.id);
