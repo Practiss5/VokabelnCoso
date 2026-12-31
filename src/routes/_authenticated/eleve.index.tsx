@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { AudioLines, Blocks, CreditCard, Headphones, ListChecks, Mic, PencilLine, Puzzle, Zap, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { meQuery } from "@/lib/session";
@@ -183,13 +184,13 @@ function MasteryGauge({ l }: { l: { total: number; fresh: number; learning: numb
 }
 
 const STEPS = [
-  { mode: "flashcard", title: "🃏 Cartes" },
-  { mode: "choice", title: "🔠 QCM" },
-  { mode: "speaking", title: "🎙️ Prononciation" },
-  { mode: "typing", title: "✍️ Écriture" },
-  { mode: "context", title: "🧩 Phrases à trou" },
-  { mode: "dictation", title: "🎧 Dictée" },
-  { mode: "listen", title: "🔊 QCM audio" },
+  { mode: "flashcard", title: "Cartes", icon: CreditCard },
+  { mode: "choice", title: "QCM", icon: ListChecks },
+  { mode: "speaking", title: "Prononciation", icon: Mic },
+  { mode: "typing", title: "Écriture", icon: PencilLine },
+  { mode: "context", title: "Phrases à trou", icon: Puzzle },
+  { mode: "dictation", title: "Dictée", icon: Headphones },
+  { mode: "listen", title: "QCM audio", icon: AudioLines },
 ] as const;
 
 function TrainingListChoice({ id, lists, listId, onChange }: {
@@ -204,7 +205,7 @@ function TrainingListChoice({ id, lists, listId, onChange }: {
   </div>;
 }
 
-type Activity = { label: string; go: (listId: string) => void };
+type Activity = { label: string; icon: LucideIcon; go: (listId: string) => void };
 
 /** Lets the student pick an activity first, then the vocabulary list in a dialog. */
 function ChooseStep({ playingDuel, onPlayingChange }: { playingDuel: string | null; onPlayingChange: (id: string | null) => void }) {
@@ -213,26 +214,32 @@ function ChooseStep({ playingDuel, onPlayingChange }: { playingDuel: string | nu
   const navigate = useNavigate();
   const [pending, setPending] = useState<Activity | null>(null);
   const defaultList = selectTrainingList(lists ?? [], undefined);
-  const card = "word-card p-3 text-center font-bold transition-transform hover:-translate-y-0.5";
+  const card = "word-card flex min-h-16 min-w-0 items-center gap-2 p-3 text-left text-sm font-semibold leading-snug transition-colors hover:border-primary hover:bg-secondary/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:gap-3 sm:text-base";
   function open(a: Activity) {
     if (!lists?.length) { toast.info("Aucune liste attribuée à votre classe pour l'instant."); return; }
     if (lists.length === 1) a.go(lists[0]!.id); else setPending(a);
   }
-  const learn: Activity[] = STEPS.map((s) => ({ label: s.title, go: (listId) => navigate({ to: "/eleve/seance", search: { mode: s.mode, listId } }) }));
-  const games: (Activity & { cls: string })[] = [
-    { label: "⚡ Cartes à relier", cls: "border-2 border-accent p-4 text-lg", go: (listId) => navigate({ to: "/eleve/reviser/$listId", params: { listId }, search: { jeu: true } }) },
-    { label: "🧱 Wort-Tetris", cls: "border-2 border-primary p-4 text-lg", go: (listId) => navigate({ to: "/eleve/reviser/$listId", params: { listId }, search: { tetris: true } }) },
+  const learn: Activity[] = STEPS.map((s) => ({ label: s.title, icon: s.icon, go: (listId) => navigate({ to: "/eleve/seance", search: { mode: s.mode, listId } }) }));
+  const games: Activity[] = [
+    { label: "Cartes à relier", icon: Zap, go: (listId) => navigate({ to: "/eleve/reviser/$listId", params: { listId }, search: { jeu: true } }) },
+    { label: "Wort-Tetris", icon: Blocks, go: (listId) => navigate({ to: "/eleve/reviser/$listId", params: { listId }, search: { tetris: true } }) },
   ];
+  function activityButton(a: Activity) {
+    return <button key={a.label} type="button" onClick={() => open(a)} className={card}>
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary" aria-hidden="true"><a.icon className="size-5" strokeWidth={1.8} /></span>
+      <span className="min-w-0 break-words">{a.label}</span>
+    </button>;
+  }
   return (
     <section className="space-y-4">
       <h2 className="text-2xl font-bold">Choisir mon entraînement</h2>
       <h3 className="text-lg font-semibold text-muted-foreground">📚 Apprendre</h3>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {learn.map((a) => <button key={a.label} type="button" onClick={() => open(a)} className={card}>{a.label}</button>)}
+        {learn.map(activityButton)}
       </div>
       <h3 className="text-lg font-semibold text-muted-foreground">🎮 Jouer & défier</h3>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {games.map((a) => <button key={a.label} type="button" onClick={() => open(a)} className={`${card} ${a.cls}`}>{a.label}</button>)}
+        {games.map(activityButton)}
       </div>
       <Dialog open={!!pending} onOpenChange={(o) => !o && setPending(null)}>
         <DialogContent className="max-h-[85dvh] overflow-y-auto">
