@@ -208,7 +208,7 @@ function Lists() {
           const inside = filteredLists.filter((l) => l.folder_id === f.id);
           if (search.trim() && inside.length === 0) return null;
           return (
-            <details key={f.id} open className="rounded-lg border p-3">
+            <details key={f.id} className="rounded-lg border p-3">
               <summary className="cursor-pointer text-lg font-bold">📁 {f.name} <span className="text-sm font-normal text-muted-foreground">({inside.length} listes)</span></summary>
               <ul className="mt-2 divide-y">{inside.map(row)}</ul>
               {inside.length === 0 && <p className="text-sm text-muted-foreground">Classeur vide : rangez-y une liste avec le menu à droite.</p>}
