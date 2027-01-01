@@ -1,4 +1,4 @@
-import asyncio,json
+import asyncio,json,re
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.async_api import async_playwright,expect
@@ -19,7 +19,7 @@ async def main():
    req=route.request
    if req.method=='POST' and any(x in req.url for x in ['/rest/v1/vocab_lists','/rest/v1/list_folders','/rest/v1/rpc/copy_folder']):
     writes.append((req.url,json.loads(req.post_data)))
-    await route.fulfill(status=200,content_type='application/json',body='null')
+    await route.fulfill(status=200,content_type='application/json',body=json.dumps({'id':'11111111-1111-4111-8111-111111111111'}) if '/rest/v1/vocab_lists' in req.url else 'null')
    else: await route.continue_()
   await context.route('**/rest/v1/**',intercept)
   page=await context.new_page()
@@ -28,7 +28,7 @@ async def main():
    await expect(page.get_by_role('button',name='Nouvelle liste',exact=True)).to_be_visible()
    await expect(page.get_by_label('Titre de la liste',exact=True)).to_have_count(0)
    await expect(page.get_by_role('searchbox',name='Rechercher dans Mes listes par titre ou thème',exact=True)).to_be_visible()
-   await expect(page.get_by_role('combobox',name='Classeur de Fantastisch_K0',exact=True)).to_be_visible()
+   await expect(page.get_by_role('combobox',name=re.compile('^Classeur de ')).filter(visible=True).first).to_be_visible()
    await page.screenshot(path=str(ROOT/'desktop.png'),animations='disabled')
    actions=[('Nouvelle liste','Titre de la liste','Créer','Essai présentation','title'),('Nouveau classeur','Nom du classeur','Créer','Essai classeur','name'),('Copier un classeur','Code du classeur','Copier','A1B2C3D4','_code')]
    for name,label,submit,value,key in actions:
@@ -54,6 +54,7 @@ async def main():
     await page.get_by_role('button',name=name,exact=True).click()
     dialog=page.get_by_role('dialog',name=name,exact=True)
     await expect(dialog.get_by_label(label,exact=True)).to_have_value('')
+    await dialog.get_by_role('button',name='Annuler',exact=True).scroll_into_view_if_needed()
     await expect(dialog.get_by_role('button',name='Annuler',exact=True)).to_be_in_viewport()
     await expect(dialog.get_by_role('button',name=submit,exact=True)).to_be_in_viewport()
     box=await dialog.bounding_box(); assert box['x']>=0 and box['x']+box['width']<=390

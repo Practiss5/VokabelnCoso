@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,6 +14,8 @@ import { TeacherManagement } from "@/components/TeacherManagement";
 import { ShareSchoolList } from "@/components/ShareSchoolList";
 import { Copy, FolderPlus, Plus, Search, X } from "lucide-react";
 import { matchesListSearch } from "@/lib/list-search";
+import { WordImportFields } from "@/components/WordImportFields";
+import { importSummary, type ImportRow } from "@/lib/import";
 
 export const Route = createFileRoute("/_authenticated/enseignant/")({
   head: () => ({ meta: [{ title: "Espace enseignant — Vocabulaire Allemand" }, { name: "description", content: "Classes et listes de vocabulaire." }, { property: "og:title", content: "Espace enseignant — Vocabulaire Allemand" }, { property: "og:description", content: "Classes et listes de vocabulaire." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -87,6 +89,9 @@ function Lists() {
   const { data: me } = useSuspenseQuery(meQuery);
   const qc = useQueryClient();
   const [title, setTitle] = useState("");
+  const [importText, setImportText] = useState("");
+  const [importRows, setImportRows] = useState<ImportRow[] | null>(null);
+  const [createdListId, setCreatedListId] = useState<string | null>(null);
   const [folderName, setFolderName] = useState("");
   const [shareCode, setShareCode] = useState("");
   const [search, setSearch] = useState("");
@@ -112,11 +117,32 @@ function Lists() {
     },
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ["lists"] });
+  const { validRows, incomplete } = importSummary(importRows);
+  const importNeedsReview = !!importText.trim() && (importRows === null || validRows.length === 0 || incomplete);
+  const createList = useMutation({
+    mutationFn: async () => {
+      if (importNeedsReview) throw new Error("Vérifiez l’aperçu et complétez ou retirez les lignes incomplètes avant de créer la liste.");
+      let id = createdListId;
+      if (!id) {
+        const result = await supabase.from("vocab_lists").insert({ title: title.trim(), teacher_id: me!.id }).select("id").single();
+        if (result.error) throw new Error(result.error.message);
+        id = result.data.id;
+        setCreatedListId(id);
+      }
+      if (validRows.length) {
+        const { error } = await supabase.from("words").insert(validRows.map((r) => ({ list_id: id!, german: r.german.trim(), french: r.french.trim() })));
+        if (error) throw new Error("La liste est créée, mais les mots n’ont pas été ajoutés. Votre aperçu est conservé : réessayez.");
+      }
+    },
+    onSuccess: () => {
+      toast.success(validRows.length ? `Liste créée avec ${validRows.length} mots` : "Liste créée");
+      setTitle(""); setImportText(""); setImportRows(null); setCreatedListId(null); setAction(null); refresh();
+    },
+    onError: (error) => { toast.error(error.message); refresh(); },
+  });
   async function create(e: React.FormEvent) {
     e.preventDefault();
-    const { error } = await supabase.from("vocab_lists").insert({ title: title.trim(), teacher_id: me!.id });
-    if (error) { toast.error(error.message); return; }
-    setTitle(""); setAction(null); refresh();
+    if (!createList.isPending) createList.mutate();
   }
   async function createFolder(e: React.FormEvent) {
     e.preventDefault();
@@ -177,17 +203,17 @@ function Lists() {
         <Button size="sm" variant="outline" onClick={(e) => { actionButton.current = e.currentTarget; setAction("folder"); }}><FolderPlus aria-hidden="true" className="size-4" />Nouveau classeur</Button>
         <Button size="sm" variant="outline" onClick={(e) => { actionButton.current = e.currentTarget; setAction("copy"); }}><Copy aria-hidden="true" className="size-4" />Copier un classeur</Button>
       </div>
-      <Dialog open={action !== null} onOpenChange={(open) => !open && setAction(null)}>
+      <Dialog open={action !== null} onOpenChange={(open) => !open && !createList.isPending && setAction(null)}>
         <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg" onCloseAutoFocus={(e) => { e.preventDefault(); actionButton.current?.focus(); }}>
           <DialogHeader>
             <DialogTitle>{action === "list" ? "Nouvelle liste" : action === "folder" ? "Nouveau classeur" : "Copier un classeur"}</DialogTitle>
-            <DialogDescription>{action === "list" ? "Donnez un titre à votre liste. Vous pourrez ensuite y ajouter des mots." : action === "folder" ? "Créez un classeur pour regrouper vos listes." : "Saisissez le code partagé par votre collègue pour obtenir votre propre copie du classeur et de ses listes."}</DialogDescription>
+            <DialogDescription>{action === "list" ? "Donnez un titre à votre liste et collez vos mots pour les importer en une fois, ou créez une liste vide." : action === "folder" ? "Créez un classeur pour regrouper vos listes." : "Saisissez le code partagé par votre collègue pour obtenir votre propre copie du classeur et de ses listes."}</DialogDescription>
           </DialogHeader>
           <form onSubmit={action === "list" ? create : action === "folder" ? createFolder : importFolder} className="space-y-5">
             <div className="space-y-2">
               {action === "list" ? <>
                 <Label htmlFor="new-list-title">Titre de la liste</Label>
-                <Input id="new-list-title" required placeholder="Ex. La maison" value={title} onChange={(e) => setTitle(e.target.value)} />
+                <Input id="new-list-title" required disabled={createList.isPending || !!createdListId} placeholder="Ex. La maison" value={title} onChange={(e) => setTitle(e.target.value)} />
               </> : action === "folder" ? <>
                 <Label htmlFor="new-folder-name">Nom du classeur</Label>
                 <Input id="new-folder-name" required placeholder="Ex. Kapitel 1" value={folderName} onChange={(e) => setFolderName(e.target.value)} />
@@ -196,9 +222,14 @@ function Lists() {
                 <Input id="copy-folder-code" required placeholder="Ex. A1B2C3D4" value={shareCode} onChange={(e) => setShareCode(e.target.value)} className="font-mono uppercase" />
               </>}
             </div>
+            {action === "list" && <>
+              {createdListId && <p role="status" className="text-sm text-muted-foreground">La liste est déjà créée. Réessayez pour y ajouter les mots sans créer une seconde liste.</p>}
+              <WordImportFields text={importText} rows={importRows} onText={setImportText} onRows={setImportRows} disabled={createList.isPending} />
+              {importNeedsReview && <p className="text-sm text-muted-foreground">Cliquez sur « Aperçu des mots », puis vérifiez les deux colonnes. Les lignes incomplètes doivent être complétées ou retirées.</p>}
+            </>}
             <DialogFooter className="gap-2">
-              <Button type="button" variant="outline" onClick={() => setAction(null)}>Annuler</Button>
-              <Button type="submit">{action === "copy" ? "Copier" : "Créer"}</Button>
+              <Button type="button" variant="outline" disabled={createList.isPending} onClick={() => setAction(null)}>Annuler</Button>
+              <Button type="submit" disabled={action === "list" && (createList.isPending || importNeedsReview)}>{action === "copy" ? "Copier" : action === "list" && createList.isPending ? "Enregistrement…" : action === "list" && createdListId ? "Réessayer l’import" : "Créer"}</Button>
             </DialogFooter>
           </form>
         </DialogContent>

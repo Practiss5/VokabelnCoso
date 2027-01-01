@@ -23,12 +23,16 @@ export function parseImport(text: string): ImportRow[] {
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean)
-    .map((l) => splitLine(l))
-    .map((p) => (p ? [p[0].trim(), p[1].trim()] as [string, string] : null));
+    .map((line) => ({ line, pair: splitLine(line) }))
+    .map(({ line, pair }) => pair ? [pair[0].trim(), pair[1].trim()] as [string, string] : [line, ""] as [string, string]);
+  // Ignore a bilingual column heading, not a vocabulary entry.
+  const first = pairs[0];
+  const isGermanHeading = (s: string) => /^(allemand|deutsch|german)$/i.test(s);
+  const isFrenchHeading = (s: string) => /^(français|francais|französisch|french)$/i.test(s);
+  if (first && ((isGermanHeading(first[0]) && isFrenchHeading(first[1])) || (isFrenchHeading(first[0]) && isGermanHeading(first[1])))) pairs.shift();
   // Decide orientation for the whole paste.
   let score = 0;
   for (const p of pairs) {
-    if (!p) continue;
     if (DE_HINT.test(p[0])) score++;
     if (FR_HINT.test(p[0])) score--;
     if (DE_HINT.test(p[1])) score--;
@@ -36,7 +40,6 @@ export function parseImport(text: string): ImportRow[] {
   }
   const swap = score < 0;
   return pairs.map((p) => {
-    if (!p) return { german: "", french: "", ok: false };
     const [german, french] = swap ? [p[1], p[0]] : p;
     return { german, french, ok: !!german && !!french };
   });
@@ -54,6 +57,15 @@ export function duplicateIndexes(rows: { german: string }[], existing: string[])
   if (seen.has(k)) dup.add(i); else seen.add(k);
   });
   return dup;
+}
+
+export function importSummary(rows: ImportRow[] | null) {
+  const duplicates = duplicateIndexes(rows ?? [], []);
+  return {
+    duplicates,
+    validRows: (rows ?? []).filter((r, i) => r.german.trim() && r.french.trim() && !duplicates.has(i)),
+    incomplete: rows?.some((r) => !r.german.trim() || !r.french.trim()) ?? false,
+  };
 }
 
 /** Ids of words whose German form appears more than once (ignoring case/spacing); first occurrence is NOT a duplicate. */

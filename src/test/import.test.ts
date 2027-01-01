@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { duplicateIndexes, duplicateWordIds, isDuplicateGerman, parseImport } from "@/lib/import";
+import { duplicateIndexes, duplicateWordIds, importSummary, isDuplicateGerman, parseImport } from "@/lib/import";
+
+describe("importSummary", () => {
+  it("counts only complete unique words for creation", () => {
+    const summary = importSummary(parseImport("der Hund = le chien\nDer  Hund = chien\ndie Katze = le chat"));
+    expect(summary.validRows.map((r) => r.german)).toEqual(["der Hund", "die Katze"]);
+    expect([...summary.duplicates]).toEqual([1]);
+  });
+  it("requires correction of incomplete lines without losing the valid words", () => {
+    const summary = importSummary(parseImport("der Hund = le chien\nHund"));
+    expect(summary.incomplete).toBe(true);
+    expect(summary.validRows).toHaveLength(1);
+  });
+  it("supports an empty list without an import", () => {
+    expect(importSummary(null)).toMatchObject({ validRows: [], incomplete: false });
+  });
+});
 
 describe("duplicateIndexes", () => {
   it("flags words already in the list (case/space-insensitive) and repeats in the paste", () => {
@@ -22,7 +38,19 @@ describe("parseImport", () => {
     expect(parseImport("le chien ; der Hund\nla maison ; das Haus")[1]).toMatchObject({ german: "das Haus", french: "la maison" });
   });
   it("flags lines without separator", () => {
-    expect(parseImport("Hund")[0]?.ok).toBe(false);
+    expect(parseImport("Hund")[0]).toEqual({ german: "Hund", french: "", ok: false });
+  });
+  it("ignores French/German column headings and keeps plural endings", () => {
+    expect(parseImport("Français\tAllemand\nla maison\tdas Haus, ¨-er\nle chien\tder Hund")).toEqual([
+      { german: "das Haus, ¨-er", french: "la maison", ok: true },
+      { german: "der Hund", french: "le chien", ok: true },
+    ]);
+  });
+  it("keeps incomplete text when the columns are reversed", () => {
+    expect(parseImport("le chien ; der Hund\nla maison ; das Haus\nligne à corriger")[2]).toEqual({ german: "", french: "ligne à corriger", ok: false });
+  });
+  it("does not treat an ordinary word as a column heading", () => {
+    expect(parseImport("Deutsch\tl’allemand")).toEqual([{ german: "Deutsch", french: "l’allemand", ok: true }]);
   });
 });
 

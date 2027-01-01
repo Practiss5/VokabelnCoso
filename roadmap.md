@@ -4,6 +4,7 @@
 - Devoirs (règle 80 % QCM / 60 % écrit), série 🔥, classeurs partageables, audio, prononciation 🎙️, fiches de contrôle (Word/CSV), cartes à relier, mode sombre, QCM inversé, historique masqué, choix du mode par l'élève.
 
 ## En cours
+- [x] Import à la création : collage facultatif de deux colonnes, aperçu modifiable, inversion, doublons ignorés et lignes incomplètes à corriger ; titres de colonnes ignorés et texte mal séparé conservé. Enregistrements et reprise après échec simulés sur ordinateur/téléphone, création vide et autres fenêtres revérifiées ; 321 tests passent. Aucune liste réelle créée pendant les contrôles ; non publié.
 - [x] Mes listes enseignant : trois boutons Nouvelle liste, Nouveau classeur, Copier un classeur ouvrent des fenêtres ; recherche et listes visibles, Mes classes inchangé. Ouverture, focus, annulation, Échap, envois simulés et affichage ordinateur/téléphone vérifiés avec Maxime ; 315 tests passent. Aucune donnée créée pendant les contrôles ; non publié.
 - [x] Alignement des cartes : grille centrée explicitement pour réduire le décalage horizontal ; exemple numéroté de 13 mots rendu en 4 pages A4, inversion des traductions et dernière feuille incomplète contrôlées. Test de géométrie PDF conservé ; impression physique et Microsoft Word restent à vérifier, non publié.
 - [x] Cartes à découper Word : mots sélectionnés, A4 2 colonnes × 6 lignes, français recto/allemand verso inversé, traits pointillés et couleurs des articles. Téléchargement réel de 13 mots vérifié avec Maxime, ordinateur/téléphone ; document validé et rendu en 4 pages (2 feuilles recto-verso), 315 tests passent. Impression physique et Microsoft Word non testés ; non publié.
@@ -55,5 +56,4 @@
 
 ## Propositions en attente de choix
 - [ ] PWA (bouton d'installation smartphone)
-- [ ] Import rapide de listes (« die Hose = le pantalon »)
 - [ ] Bilan de progression par élève
