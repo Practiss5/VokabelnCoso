@@ -18,6 +18,7 @@ import { myDuelsQuery, pendingDuels } from "@/lib/duels";
 import { HomeworkDirectionProgress } from "@/components/HomeworkDirectionProgress";
 import { Checkbox } from "@/components/ui/checkbox";
 import { homeworksForStudent } from "@/lib/homework-targets";
+import { homeworkReviewScope } from "@/lib/homework-review-scope";
 
 const fmt = (d: string) => new Date(d).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 /** Copy of a homework for another class: same list, words, instructions and thresholds, untouched. */
@@ -81,13 +82,24 @@ export function TeacherHomework({ classId, students }: { classId: string; studen
         supabase.from("classes").select("id, name").eq("teacher_id", u.user!.id).order("name"),
       ]);
       for (const result of [hw, lists, classes]) if (result.error) throw result.error;
-      const ids = students.map((s) => s.id);
-      const oldest = (hw.data ?? []).reduce<string | null>((m, h) => { const c = (h as { created_at: string }).created_at; return !m || c < m ? c : m; }, null);
-      const rev = ids.length && oldest ? await fetchReviewHistory((table, from, to) => supabase.from(table).select("student_id, word_id, created_at, mode, correct, homework_id").in("student_id", ids).gte("created_at", oldest).order("created_at").order("id").range(from, to)) : [];
-      const hwIds = (hw.data ?? []).map((h) => (h as { id: string }).id);
-      const times = hwIds.length ? await fetchAllReviews((from, to) => supabase.from("homework_time").select("homework_id, student_id, seconds").in("homework_id", hwIds).order("homework_id").order("student_id").range(from, to)) : [];
+      return { hw: (hw.data ?? []) as unknown as Hw[], lists: lists.data ?? [], classes: classes.data ?? [] };
+    },
+  });
+  const scope = homeworkReviewScope(data?.hw ?? [], showArchived);
+  const studentIds = students.map((s) => s.id).sort();
+  const { data: progress, error: progressError, refetch: refetchProgress } = useQuery({
+    queryKey: ["homeworks", classId, "progress", scope.ids, studentIds],
+    enabled: !!data,
+    staleTime: 30_000,
+    retry: 1,
+    queryFn: async () => {
+      const filter = scope.filter;
+      const [rev, times] = await Promise.all([
+        studentIds.length && filter ? fetchReviewHistory((table, from, to) => supabase.from(table).select("student_id, word_id, created_at, mode, correct, homework_id").in("student_id", studentIds).or(filter).order("created_at").order("id").range(from, to)) : Promise.resolve([]),
+        scope.ids.length ? fetchAllReviews((from, to) => supabase.from("homework_time").select("homework_id, student_id, seconds").in("homework_id", scope.ids).order("homework_id").order("student_id").range(from, to)) : Promise.resolve([]),
+      ]);
       const time = new Map(times.map((t) => [`${t.homework_id}:${t.student_id}`, t.seconds]));
-      return { hw: (hw.data ?? []) as unknown as Hw[], lists: lists.data ?? [], classes: classes.data ?? [], rev, time };
+      return { rev, time };
     },
   });
   const { data: listWords } = useQuery({
@@ -290,14 +302,20 @@ export function TeacherHomework({ classId, students }: { classId: string; studen
           {showArchived ? "Voir les devoirs en cours" : `🗄️ Voir les devoirs archivés (${data.hw.filter((h) => h.archived_at).length})`}
         </Button>
       )}
-      {data?.hw.filter((h) => !!h.archived_at === showArchived).map((h) => {
+      {progressError && <div role="alert"><p>Impossible de charger le suivi des devoirs. Vos devoirs restent accessibles.</p><Button onClick={() => void refetchProgress()}>Réessayer le suivi des devoirs</Button></div>}
+      {scope.visible.map((h) => {
+        if (!progress) return <div key={h.id} className="rounded-lg border p-3">
+          <p className="font-bold">{h.vocab_lists?.title}</p>
+          <p className="text-sm text-muted-foreground">Pour {fmt(h.due_at)}{h.instructions ? ` · ${h.instructions}` : ""}</p>
+          {!progressError && <p role="status">Chargement du suivi…</p>}
+        </div>;
         const words = hwWords(h);
         const targets = homeworkTargets(students, h.student_ids);
-        const st = targets.map((s) => ({ s, r: hwStatus(h, data.rev.filter((x) => x.student_id === s.id)) }));
+        const st = targets.map((s) => ({ s, r: hwStatus(h, progress.rev.filter((x) => x.student_id === s.id)) }));
         const doneN = st.filter((x) => x.r.done).length;
         const late = new Date(h.due_at).getTime() < Date.now();
         const rule = st[0]?.r.parts ?? homeworkStatus(words, [], h.created_at, h.due_at, h.requirements).parts;
-        const secs = (id: string) => data.time.get(`${h.id}:${id}`) ?? 0;
+        const secs = (id: string) => progress.time.get(`${h.id}:${id}`) ?? 0;
         const timed = targets.map((s) => secs(s.id)).filter((x) => x > 0);
         const avg = timed.length ? timed.reduce((a, b) => a + b, 0) / timed.length : 0;
         return (
@@ -321,7 +339,7 @@ export function TeacherHomework({ classId, students }: { classId: string; studen
                   <label>Vers la classe
                     <select name="cls" required className="mt-1 block h-9 rounded-md border border-input bg-background px-2">
                       <option value="">Choisir…</option>
-                      {data.classes.filter((c) => c.id !== classId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    {data?.classes.filter((c) => c.id !== classId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                     </select>
                   </label>
                   <label>Date limite
