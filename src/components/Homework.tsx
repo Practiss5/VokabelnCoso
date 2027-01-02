@@ -93,9 +93,11 @@ export function TeacherHomework({ classId, students }: { classId: string; studen
     staleTime: 30_000,
     retry: 1,
     queryFn: async () => {
-      const filter = scope.filter;
       const [rev, times] = await Promise.all([
-        studentIds.length && filter ? fetchReviewHistory((table, from, to) => supabase.from(table).select("student_id, word_id, created_at, mode, correct, homework_id").in("student_id", studentIds).or(filter).order("created_at").order("id").range(from, to)) : Promise.resolve([]),
+        studentIds.length ? Promise.all(scope.visible.map((h) => {
+          const filter = homeworkReviewScope([h], showArchived).filter;
+          return filter ? fetchReviewHistory((table, from, to) => supabase.from(table).select("id, student_id, word_id, created_at, mode, correct, homework_id").in("student_id", studentIds).or(filter).order("created_at").order("id").range(from, to)) : Promise.resolve([]);
+        })).then((histories) => [...new Map(histories.flat().map((r) => [r.id, r])).values()]) : Promise.resolve([]),
         scope.ids.length ? fetchAllReviews((from, to) => supabase.from("homework_time").select("homework_id, student_id, seconds").in("homework_id", scope.ids).order("homework_id").order("student_id").range(from, to)) : Promise.resolve([]),
       ]);
       const time = new Map(times.map((t) => [`${t.homework_id}:${t.student_id}`, t.seconds]));
@@ -348,7 +350,7 @@ export function TeacherHomework({ classId, students }: { classId: string; studen
                   {h.student_ids && <p className="w-full text-xs text-muted-foreground">La copie sera donnée à toute la classe choisie.</p>}
                   <p className="w-full text-xs text-muted-foreground">Seuils copiés à l'identique : {homeworkStatus(hwWords(h), [], h.created_at, h.due_at, h.requirements).parts.map((p) => `${p.label} ${Math.round(p.rate * 100)} %`).join(" · ")}</p>
                   <Button size="sm" type="submit">Dupliquer</Button>
-                  {data.classes.length < 2 && <p className="w-full text-xs text-muted-foreground">Tu n'as pas d'autre classe pour l'instant.</p>}
+                  {data && data.classes.length < 2 && <p className="w-full text-xs text-muted-foreground">Tu n'as pas d'autre classe pour l'instant.</p>}
                 </form>
               )}
             </div>
